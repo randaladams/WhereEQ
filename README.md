@@ -168,6 +168,10 @@ then shows `60 (78%)`; hover it for how much is left to the next level (60 is th
 your own character typed count, never someone else's `$xp`. After a level-up the old percent is dropped until you
 type a new one.
 
+**Bank platinum:** the game doesn't log it either, so type `$P10000` (or `$p 10,000`) the same way to record that
+the character has 10,000 platinum in the bank. The Characters tab shows it in **Bank pp**; hover for when you
+typed it. Type it again whenever it changes.
+
 ## Building
 
 Requires the .NET 10 SDK.

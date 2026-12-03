@@ -11,7 +11,8 @@ client writes and keeps them live while you play. This file is the starting poin
   single-file publish (`out/small`, needs the .NET 10 Desktop Runtime) so it's a few MB instead of ~60.
 - The owner tests on a separate "test PC" that has P1999 installed; **EverQuest is not installed on the dev
   machine**, so features are verified with sample files + rendered snapshots (see *Verifying UI* below).
-- Status: build **0.1.38** (trade offers in the loot list; price lookup address is a setting) after 0.1.37 (loot
+- Status: build **0.1.39** ($P bank platinum; timer ✕/🔔 spaced out, bell clickable while locked) after 0.1.38
+  (trade offers in the loot list; price lookup address is a setting), 0.1.37 (loot
   list/price lookups optional; Map and Timers buttons toggle; app icon; Settings in three tabs), 0.1.36 (loot list with pigparse.org prices + "Valuable loot" alert), 0.1.35 (Bard songs on
   mobs in the buffs list), 0.1.34 ($xpNN typed by your character =
   % into the level, Characters tab), 0.1.33
@@ -74,6 +75,8 @@ Format notes learned from real data:
   `$xpNN` (0.1.34, version 6): only lines starting "You " with chat text (`You say, '$xp78'`), never other
   players (owner's rule); stored as `XpPercent` + `XpLevel` (level at the time); `Character.XpPercent` hides it
   once the level differs. Shown as "60 (78%)" in the Characters Lvl column, details in its tooltip.
+  `$P10000` (0.1.39): same "You ..." chat rule; `BankPlat`/`BankPlatSeen`, Characters "Bank pp" column. Both
+  `XpPercent` and `BankPlat` are in `DataStore.Signature` so the tab refreshes as soon as they're typed.
 - `/loc` prints **Y, X, Z**; map files use **(-X, -Y)** (`MapData.FromLoc`). Verified: 10,645 of 10,647 logged
   East Commonlands locs fall inside the ecommons map with this transform.
 - Seen in bigger logs (Shadow Knight 2.4M lines, Bard 1.7M): stray NUL bytes (harmless: such lines don't match

@@ -65,6 +65,9 @@ public sealed class LogState
     public int? XpPercent { get; set; }
     public int? XpLevel { get; set; }
     public DateTime? XpSeen { get; set; }
+    /// <summary>"$P10000" typed by this character: platinum in the bank (the game doesn't log it).</summary>
+    public long? BankPlat { get; set; }
+    public DateTime? BankPlatSeen { get; set; }
     public string? Class { get; set; }
     public string? Zone { get; set; }
     public DateTime? LastLine { get; set; }
@@ -182,6 +185,10 @@ public static partial class LogScanner
     [GeneratedRegex(@"\$xp\s*(?<pct>\d{1,3})\b", RegexOptions.IgnoreCase)]
     private static partial Regex XpTag();
 
+    // "$P10000" / "$p 10,000" (platinum in the bank). "$xp" never matches: the "$" must be followed by "p".
+    [GeneratedRegex(@"\$p\s*(?<pp>\d[\d,]*)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex PlatTag();
+
     [GeneratedRegex(@"^You have gained a level! Welcome to level (?<lvl>\d+)!")]
     private static partial Regex LevelUp();
 
@@ -294,6 +301,16 @@ public static partial class LogScanner
                 state.XpPercent = pct;
                 state.XpLevel = state.Level;
                 state.XpSeen = ts;
+                continue;
+            }
+
+            // "$P10000" typed by this character only, same rule as $xp: platinum in the bank.
+            if (msg.StartsWith("You ") && msg.Contains(", '") && msg.Contains("$p", StringComparison.OrdinalIgnoreCase) &&
+                PlatTag().Match(msg[msg.IndexOf(", '", StringComparison.Ordinal)..]) is { Success: true } pp &&
+                long.TryParse(pp.Groups["pp"].Value.Replace(",", ""), out var plat))
+            {
+                state.BankPlat = plat;
+                state.BankPlatSeen = ts;
                 continue;
             }
 

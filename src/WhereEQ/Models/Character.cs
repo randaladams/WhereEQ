@@ -60,6 +60,13 @@ public sealed class Character
         $"\n{p}% into level {Level}" + (Level >= 60 ? " (60 is the top level on P1999)" : $", {100 - p}% to {Level + 1}") +
         (Log?.XpSeen is { } s ? $" ($xp typed {s:MMM d, h:mm tt})" : "");
 
+    /// <summary>Platinum in the bank from "$P10000" typed by this character.</summary>
+    public long? BankPlat => Log?.BankPlat;
+    public string BankPlatText => BankPlat is { } p ? p.ToString("N0") : "";
+    public string BankPlatTip => BankPlat is { } p && Log?.BankPlatSeen is { } t
+        ? $"{p:N0} platinum in the bank, from $P typed {t:MMM d, h:mm tt}"
+        : "Type $P and the amount (e.g. $P10000) in any chat on this character to record platinum in the bank.";
+
     public int? SpellbookMaxLevel => Spellbook is { Count: > 0 } b ? b.Max(s => s.Level) : null;
 
     public string? Zone => Log?.Zone;

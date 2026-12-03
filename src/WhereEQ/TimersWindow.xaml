@@ -68,9 +68,10 @@
         <!-- Tiny flat buttons in front of each timer: ✕ removes it, 🔔 beeps 30 s before the respawn. -->
         <Style x:Key="RowButton" TargetType="ButtonBase">
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="10"/>
-            <Setter Property="Width" Value="16"/>
-            <Setter Property="Height" Value="16"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Opacity" Value="0.45"/>
             <Setter Property="Template">
@@ -98,7 +99,8 @@
             </Style.Triggers>
         </Style>
         <DataTemplate x:Key="RowButtons">
-            <StackPanel Orientation="Horizontal" Margin="0,0,4,0" VerticalAlignment="Center">
+            <!-- Fixed-size buttons with a gap between them and before the countdown, so each is easy to hit. -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,6,0" VerticalAlignment="Center">
                 <Button Content="✕" Style="{StaticResource RowButton}" Click="RowRemove_Click" ToolTip="Remove this timer"/>
                 <ToggleButton Content="🔔" IsChecked="{Binding Alert, Mode=TwoWay}"
                               Click="RowAlert_Click" ToolTip="Beep 30 seconds before it respawns">

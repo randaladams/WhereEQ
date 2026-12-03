@@ -209,6 +209,14 @@
                             <DataGridTextColumn Header="Last log" Binding="{Binding LastSeenText}" Width="90"/>
                             <DataGridTextColumn Header="Bags free" Binding="{Binding BagsText}" Width="90"/>
                             <DataGridTextColumn Header="Bank free" Binding="{Binding BankText}" Width="90"/>
+                            <DataGridTextColumn Header="Bank pp" Binding="{Binding BankPlatText}" SortMemberPath="BankPlat" Width="90">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{x:Static DataGridTextColumn.DefaultElementStyle}">
+                                        <Setter Property="ToolTip" Value="{Binding BankPlatTip}"/>
+                                        <Setter Property="HorizontalAlignment" Value="Right"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                             <DataGridTextColumn Header="Inventory" Binding="{Binding InventoryAge}" Width="90"/>
                             <DataGridTextColumn Header="Spellbook" Binding="{Binding SpellbookAge}" Width="95"/>
                         </DataGrid.Columns>

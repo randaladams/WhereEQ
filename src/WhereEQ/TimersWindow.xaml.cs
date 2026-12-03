@@ -597,6 +597,16 @@ public partial class TimersWindow : Window
     private readonly DispatcherTimer _lockPoll = new() { Interval = TimeSpan.FromMilliseconds(40) };
     private bool _clickThrough;
 
+    /// <summary>A timer row's ✕ or 🔔. The bell's style is based on RowButton (it hides on count-up timers), so
+    /// follow the BasedOn chain instead of comparing styles directly.</summary>
+    private bool IsRowButton(System.Windows.Controls.Primitives.ButtonBase b)
+    {
+        var rowStyle = Resources["RowButton"];
+        for (var st = b.Style; st != null; st = st.BasedOn)
+            if (st == rowStyle) return true;
+        return false;
+    }
+
     private void UpdateClickThrough()
     {
         if (_hwnd == null || !_settings.Timers.Locked) return;
@@ -607,7 +617,7 @@ public partial class TimersWindow : Window
         {
             var hit = VisualTreeHelper.HitTest(this, local)?.VisualHit;
             for (DependencyObject? d = hit; d != null && d != this; d = VisualTreeHelper.GetParent(d))
-                if (d is System.Windows.Controls.Primitives.ButtonBase b && b.Style == Resources["RowButton"]) { overButton = true; break; }
+                if (d is System.Windows.Controls.Primitives.ButtonBase b && IsRowButton(b)) { overButton = true; break; }
         }
         // Keep the mouse while a button is pressed so the click completes.
         if (!overButton && Mouse.LeftButton == MouseButtonState.Pressed && !_clickThrough) return;
