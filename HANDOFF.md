@@ -191,7 +191,8 @@ Format notes learned from real data:
   `WhereEQ-<PC>-<id>.json` and reads the others', so there are no write conflicts (a "conflicted copy" of our own file is
   recognised by its id). Polled every 15 s off the UI thread (cloud drives have no reliable file events); written at most
   every 2 min, 10 min if only `LastLine` moved, and on `Dispose` (5 s limit). `DataStore.LocalForSharing` gives **only
-  local** data (`LogState.Facts()` strips paths, trail, buffs, loot), never what was read from others.
+  local** data (`LogState.Facts()` strips paths, trail, kills, buffs, loot: the owner
+  wants lasting character info only, nothing of the moment), never what was read from others.
   `DataStore.AddShared` merges per fact by its "seen" time (`LogState.MergedWith`, on a copy: the live `LogState` is never
   changed); notes merge into `FriendNotes`. A new `LogState` field needs a line in `Facts` (if private/local) or
   `MergedWith` (if shared). `Character.Files` must only list local files (shared ones have an empty path). Log times have no

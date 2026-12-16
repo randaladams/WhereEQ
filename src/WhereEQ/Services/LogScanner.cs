@@ -143,17 +143,13 @@ public sealed class LogState
 
     // ---- sharing between PCs (SharedFolder)
 
-    /// <summary>Kills older than this aren't shared; the timers window doesn't list them either.</summary>
-    private static readonly TimeSpan SharedKills = TimeSpan.FromDays(2);
-
-    /// <summary>A copy with only what other PCs can use: no file path, map trail, buffs, loot or half-read groups.</summary>
+    /// <summary>A copy with only lasting facts for other PCs: no file path, and nothing of the moment (map position and
+    /// trail, kills/spawn timers, buffs, loot, half-read groups).</summary>
     public LogState Facts()
     {
-        var since = DateTime.Now - SharedKills;
         var f = (LogState)MemberwiseClone();
         f.Path = ""; f.Offset = 0;
-        f.Trail = new(); f.Spells = new(); f.Loot = new();
-        f.Kills = Copy(Kills).Where(k => k.Time > since).ToList();
+        f.Trail = new(); f.Kills = new(); f.Spells = new(); f.Loot = new();
         f.Friends = Copy(Friends);
         f.ForgetPosition();
         f.Casting = null; f.CastingSince = null; f.MeleeTarget = null; f.MeleeSeen = null; f.SongEnded = null;
@@ -163,7 +159,7 @@ public sealed class LogState
     }
 
     /// <summary>This log plus what another PC's log of the same character knows: each fact from whoever saw it last.
-    /// Returns a copy; what only makes sense here (position, buffs, loot) stays this PC's.</summary>
+    /// Returns a copy; what only makes sense here (position, kills, buffs, loot) stays this PC's.</summary>
     public LogState MergedWith(LogState other)
     {
         static bool Newer(DateTime? theirs, DateTime? ours) => theirs != null && (ours == null || theirs > ours);
@@ -183,8 +179,6 @@ public sealed class LogState
         if (other.Friends.Count > 0)
             m.Friends = Copy(Friends).Concat(other.Friends).GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
                                      .Select(g => g.OrderByDescending(f => f.LastOnline ?? DateTime.MinValue).First()).ToList();
-        if (other.Kills.Count > 0)
-            m.Kills = Copy(Kills).Concat(other.Kills).DistinctBy(k => (k.Name, k.Time)).OrderBy(k => k.Time).ToList();
         return m;
     }
 

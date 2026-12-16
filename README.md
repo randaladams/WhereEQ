@@ -194,9 +194,9 @@ The status bar then says `shared with HOME-PC (2h ago)`. Each PC writes one smal
 everything, whichever PC saw it last wins.
 
 - **Shared:** level, class, `$xp`, zone, bind point, guild, bank platinum, inventory, spellbook, friends and when they were
-  last seen, friend notes, and kills from the last two days (so long spawn timers carry over).
-- **Not shared:** chat logs, map position and trail, buffs, loot list, timers started by hand, hidden characters, and
-  settings.
+  last seen, and friend notes.
+- **Not shared:** chat logs, anything of the moment (map position and trail, spawn timers, buffs, loot list), hidden
+  characters, and settings.
 - Changes are written every couple of minutes while you play and once more when WhereEQ closes. Give the cloud app a
   moment to upload before you turn the PC off.
 - A character whose files you delete on one PC still shows there while the other PC has it; hide it instead.

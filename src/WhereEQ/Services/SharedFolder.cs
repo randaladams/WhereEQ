@@ -9,7 +9,7 @@ namespace WhereEQ.Services;
 public sealed class SharedCharacter
 {
     public string Name { get; set; } = "";
-    /// <summary>Log facts (<see cref="LogState.Facts"/>): level, zone, bind, guild, $xp, $P, friends seen, recent kills.</summary>
+    /// <summary>Log facts (<see cref="LogState.Facts"/>): level, zone, bind, guild, $xp, $P, friends seen.</summary>
     public LogState? Log { get; set; }
     /// <summary>The lines of Name-Inventory.txt and when it was written.</summary>
     public List<string>? Inventory { get; set; }
