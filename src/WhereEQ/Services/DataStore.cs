@@ -159,7 +159,7 @@ public sealed class DataStore : IDisposable
     /// <summary>The log facts the tabs show; if these don't change, only the map needs to refresh.</summary>
     private static string Signature(LogState s) =>
         $"{s.Level}|{s.Class}|{s.Zone}|{s.BindZone}|{s.Guild}|{s.GuildSeen.HasValue}|{s.Friends.Count}|" +
-        $"{s.XpPercent}|{s.BankPlat}|" +
+        $"{s.XpPercent}|{s.BankPlat}|{FriendNotes.Revision}|" +
         $"{s.Friends.Select(f => f.LastOnline ?? DateTime.MinValue).DefaultIfEmpty().Max():O}";
 
     private void Remove(string path)

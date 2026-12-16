@@ -189,6 +189,28 @@ public static partial class LogScanner
     [GeneratedRegex(@"\$p\s*(?<pp>\d[\d,]*)\b", RegexOptions.IgnoreCase)]
     private static partial Regex PlatTag();
 
+    // "$friend Somebody great healer" as the whole chat message. No text after the name = remove the note.
+    [GeneratedRegex(@"^\$friend\s+(?<name>[A-Za-z]+)(?:[\s:,-]+(?<note>.*))?$", RegexOptions.IgnoreCase)]
+    private static partial Regex FriendTag();
+
+    /// <summary>"You say, '$friend Somebody great healer'" typed by this character (any channel), never by anyone
+    /// else. <paramref name="note"/> is empty when only a name was typed.</summary>
+    internal static bool TryParseFriendNote(string msg, out string friend, out string note)
+    {
+        friend = note = "";
+        if (!msg.StartsWith("You ")) return false;
+        var q = msg.IndexOf(", '", StringComparison.Ordinal);
+        if (q < 0) return false;
+        var text = msg[(q + 3)..];
+        if (text.EndsWith('\'')) text = text[..^1]; // the closing quote only: the note may end in one itself
+        if (FriendTag().Match(text.Trim()) is not { Success: true } m) return false;
+        // Player names are one capitalized word, however it was typed.
+        var n = m.Groups["name"].Value;
+        friend = char.ToUpperInvariant(n[0]) + n[1..].ToLowerInvariant();
+        note = m.Groups["note"].Value.Trim();
+        return true;
+    }
+
     [GeneratedRegex(@"^You have gained a level! Welcome to level (?<lvl>\d+)!")]
     private static partial Regex LevelUp();
 
@@ -289,6 +311,14 @@ public static partial class LogScanner
                     state.Trail.Add(new TrailPoint(p.X, p.Y, ts ?? DateTime.Now));
                     if (state.Trail.Count > LogState.TrailMax) state.Trail.RemoveRange(0, state.Trail.Count - LogState.TrailMax);
                 }
+                continue;
+            }
+
+            // "$friend Somebody great healer" typed by this character only. Before $xp and $P: a note may contain them.
+            if (msg.StartsWith("You ") && msg.Contains("'$friend", StringComparison.OrdinalIgnoreCase) &&
+                TryParseFriendNote(msg, out var noteFor, out var note))
+            {
+                FriendNotes.Set(noteFor, note, ts ?? DateTime.Now);
                 continue;
             }
 

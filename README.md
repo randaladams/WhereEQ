@@ -5,7 +5,8 @@ EverQuest client writes and keeps them up to date while you play.
 
 - **Find item**: search every character's equipped gear, bags and bank at once.
 - **Characters**: level, class, zone, bind point and free bag/bank space for each character.
-- **Friends**: friends from all your characters' logs, with level, class and where they were last seen.
+- **Friends**: friends from all your characters' logs, with level, class, where they were last seen and
+  your own notes about them.
 - **Spells**: spells each character is missing for their class and level (lists from the P1999 wiki).
 
 ## Map overlay
@@ -171,6 +172,14 @@ type a new one.
 **Bank platinum:** the game doesn't log it either, so type `$P10000` (or `$p 10,000`) the same way to record that
 the character has 10,000 platinum in the bank. The Characters tab shows it in **Bank pp**; hover for when you
 typed it. Type it again whenever it changes.
+
+**Friend notes:** type `$friend Somebody great healer, helped with my epic` to remember why someone is a friend.
+The Friends tab shows it in the **Note** column (hover for all of it and when you typed it). Notes are shared by all
+your characters.
+
+- Typing a new note for the same name replaces the old one; `$friend Somebody` with nothing after it removes it.
+- Someone who isn't on a friends list is listed too, as "(note only)". The note doesn't `/friend` them for you.
+- It's ordinary chat, so whoever is in that channel sees what you type. Only lines your own character typed count.
 
 ## Building
 
