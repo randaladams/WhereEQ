@@ -104,6 +104,7 @@ public partial class MainWindow : Window
         _settings.SpellbookFolder = r.SpellbookFolder;
         _settings.LogFolder = r.LogFolder;
         _settings.IniFolder = r.IniFolder;
+        _settings.SharedFolder = r.SharedFolder;
         _settings.IncludeSubfolders = r.IncludeSubfolders;
         _settings.LogServer = r.LogServer;
         _settings.AlwaysOnTop = r.AlwaysOnTop;
@@ -397,7 +398,7 @@ public partial class MainWindow : Window
         var logs = _characters.Count(c => c.Log != null);
         var spellNote = _spellDb.IsEmpty ? "  ·  no spell reference data installed" : $"  ·  spell lists for {_spellDb.Classes.Count} classes";
         var hidden = _allCharacters.Count - _characters.Count;
-        StatusText.Text = $"{_characters.Count} characters{(hidden > 0 ? $" ({hidden} hidden)" : "")}  ·  {inv} inventories  ·  {books} spellbooks  ·  {logs} logs{spellNote}  ·  updated {DateTime.Now:HH:mm:ss}";
+        StatusText.Text = $"{_characters.Count} characters{(hidden > 0 ? $" ({hidden} hidden)" : "")}  ·  {inv} inventories  ·  {books} spellbooks  ·  {logs} logs{spellNote}{(_store?.SharedStatus is { } shared ? $"  ·  {shared}" : "")}  ·  updated {DateTime.Now:HH:mm:ss}";
     }
 
     // ---------------------------------------------------------------- find item

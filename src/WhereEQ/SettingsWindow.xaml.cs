@@ -23,6 +23,7 @@ public partial class SettingsWindow : Window
         LogBox.Text = settings.LogFolder ?? "";
         IniBox.Text = settings.IniFolder ?? "";
         MapsBox.Text = settings.MapsFolder ?? "";
+        SharedBox.Text = settings.SharedFolder ?? "";
         SubfoldersCheck.IsChecked = settings.IncludeSubfolders;
         ServerBox.Text = settings.LogServer ?? "";
         TopmostCheck.IsChecked = settings.AlwaysOnTop;
@@ -55,6 +56,7 @@ public partial class SettingsWindow : Window
         var dlg = new OpenFolderDialog { Title = "Choose folder", InitialDirectory = start };
         if (dlg.ShowDialog(this) != true) return;
         box.Text = dlg.FolderName;
+        if (box == SharedBox) return; // a cloud folder, not a game folder
 
         // Convenience: the first folder picked also fills any empty ones (they're often the same EQ folder).
         // The .ini box is left alone: blank already means "same as inventory".
@@ -108,6 +110,12 @@ public partial class SettingsWindow : Window
             maps.Count == 0 ? mapsPrefix + "No map files (zone.txt) found here." + fallback :
             $"{mapsPrefix}{maps.Count} zone maps: {string.Join(", ", maps.Take(6))}{(maps.Count > 6 ? ", …" : "")}.{fallback}";
 
+        SharedInfo.Text =
+            string.IsNullOrWhiteSpace(SharedBox.Text) ? "Off. To share with another PC, pick the same Google Drive / OneDrive / Dropbox folder on both." :
+            !Directory.Exists(SharedBox.Text) ? "Folder not found. Is Google Drive (or OneDrive, Dropbox) running?" :
+            Find(SharedBox.Text, "WhereEQ-*.json", false).Count is var n and > 0
+                ? $"{n} PC file{(n == 1 ? "" : "s")} here (each PC writes its own)." : "Nothing here yet; this PC's file is added after you save.";
+
         // Offer the servers found in the log folder.
         var current = ServerBox.Text;
         var servers = Find(LogBox.Text, "eqlog_*.txt", sub)
@@ -143,7 +151,7 @@ public partial class SettingsWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        var missing = new[] { InventoryBox.Text, SpellbookBox.Text, LogBox.Text, IniBox.Text, MapsBox.Text }
+        var missing = new[] { InventoryBox.Text, SpellbookBox.Text, LogBox.Text, IniBox.Text, MapsBox.Text, SharedBox.Text }
             .Where(f => !string.IsNullOrWhiteSpace(f) && !Directory.Exists(f)).ToList();
         if (missing.Count > 0 &&
             MessageBox.Show(this, "These folders don't exist:\n\n" + string.Join("\n", missing) + "\n\nSave anyway?",
@@ -156,6 +164,7 @@ public partial class SettingsWindow : Window
         s.LogFolder = Clean(LogBox.Text);
         s.IniFolder = Clean(IniBox.Text);
         s.MapsFolder = Clean(MapsBox.Text);
+        s.SharedFolder = Clean(SharedBox.Text);
         s.IncludeSubfolders = SubfoldersCheck.IsChecked == true;
         s.LogServer = Clean(ServerBox.Text);
         s.AlwaysOnTop = TopmostCheck.IsChecked == true;

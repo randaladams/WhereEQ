@@ -11,7 +11,8 @@ client writes and keeps them live while you play. This file is the starting poin
   single-file publish (`out/small`, needs the .NET 10 Desktop Runtime) so it's a few MB instead of ~60.
 - The owner tests on a separate "test PC" that has P1999 installed; **EverQuest is not installed on the dev
   machine**, so features are verified with sample files + rendered snapshots (see *Verifying UI* below).
-- Status: `$friend Name note` friend notes are next (branch `friend-notes`, not seen in the live game yet), on top of
+- Status: `$friend Name note` friend notes and the shared folder for two PCs are next (branches
+  `friend-notes` and, on top of it, `shared-folder`; neither seen live yet), on top of
   build **0.1.39** ($P bank platinum; timer ✕/🔔 spaced out, bell clickable while locked) after 0.1.38
   (trade offers in the loot list; price lookup address is a setting), 0.1.37 (loot
   list/price lookups optional; Map and Timers buttons toggle; app icon; Settings in three tabs), 0.1.36 (loot list with pigparse.org prices + "Valuable loot" alert), 0.1.35 (Bard songs on
@@ -185,6 +186,16 @@ Format notes learned from real data:
   "X ← Somebody"; no Valuable alert for offers. `Settings.PriceUrl` (null = `PriceLookup.DefaultUrl`) →
   `PriceLookup.UrlTemplate` with `{server}`/`{item}` (escaped); changing it clears the price cache; Settings shows an
   example address and refuses ones without `{item}` or not http(s) (saved as null = default).
+- `Services/SharedFolder.cs` — sharing between PCs (the owner plays at work and at home, one at a time) through a
+  folder synced by Google Drive etc.; no cloud API. `Settings.SharedFolder` + `PcId`. Each PC writes only
+  `WhereEQ-<PC>-<id>.json` and reads the others', so there are no write conflicts (a "conflicted copy" of our own file is
+  recognised by its id). Polled every 15 s off the UI thread (cloud drives have no reliable file events); written at most
+  every 2 min, 10 min if only `LastLine` moved, and on `Dispose` (5 s limit). `DataStore.LocalForSharing` gives **only
+  local** data (`LogState.Facts()` strips paths, trail, buffs, loot), never what was read from others.
+  `DataStore.AddShared` merges per fact by its "seen" time (`LogState.MergedWith`, on a copy: the live `LogState` is never
+  changed); notes merge into `FriendNotes`. A new `LogState` field needs a line in `Facts` (if private/local) or
+  `MergedWith` (if shared). `Character.Files` must only list local files (shared ones have an empty path). Log times have no
+  time zone, so PCs in different zones would compare wrongly.
 - `Services/RecycleBin.cs` — `SHFileOperation` to send deleted character files to the Recycle Bin.
 
 ## Verifying UI without EverQuest

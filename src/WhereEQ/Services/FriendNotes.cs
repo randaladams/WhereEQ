@@ -29,12 +29,31 @@ public static class FriendNotes
         {
             var notes = Load();
             if (notes.TryGetValue(name, out var old) && old.Time >= time && !(old.Time == time && old.Text != text)) return false;
-            if (old == null && text.Length == 0) return false; // nothing to remove
             notes[name] = new FriendNote(name, text, time);
             Revision++;
             Save(notes);
             return true;
         }
+    }
+
+    /// <summary>Takes over a note from another PC (<see cref="SharedFolder"/>) if it's newer than ours.</summary>
+    public static void Merge(FriendNote n)
+    {
+        if (string.IsNullOrEmpty(n?.Name)) return;
+        lock (Lock)
+        {
+            var notes = Load();
+            if (notes.TryGetValue(n.Name, out var old) && old.Time >= n.Time) return;
+            notes[n.Name] = n with { Text = n.Text ?? "" };
+            Revision++;
+            Save(notes);
+        }
+    }
+
+    /// <summary>Everything, including removed notes, to share with other PCs.</summary>
+    public static List<FriendNote> Export()
+    {
+        lock (Lock) return Load().Values.OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>Every current note, by friend name (any capitalization).</summary>

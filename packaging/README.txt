@@ -23,4 +23,8 @@ In game
   /friends                - records which friends are online, with level/class/zone
   /log on                 - logging must be on for level/class/zone/bind/friends, timers and buffs
 
+Two PCs
+  Settings > Folders > Shared folder: pick the same Google Drive / OneDrive / Dropbox folder on both PCs to share
+  characters and friend notes. Chat logs are never copied there.
+
 Your settings are stored in %LocalAppData%\WhereEQ (settings.json, logstate.json, friendnotes.json).

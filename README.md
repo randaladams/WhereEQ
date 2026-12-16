@@ -181,6 +181,26 @@ your characters.
 - Someone who isn't on a friends list is listed too, as "(note only)". The note doesn't `/friend` them for you.
 - It's ordinary chat, so whoever is in that channel sees what you type. Only lines your own character typed count.
 
+## Playing on two PCs
+
+WhereEQ can share your characters and friend notes between PCs through a folder that Google Drive, OneDrive or Dropbox
+keeps in sync:
+
+1. Install Google Drive for desktop (or OneDrive, Dropbox) on both PCs, with the same account, and make a folder in it,
+   e.g. `WhereEQ`.
+2. On each PC: Settings → Folders → **Shared folder** → pick that folder. The game folders stay each PC's own.
+
+The status bar then says `shared with HOME-PC (2h ago)`. Each PC writes one small file there and reads the other's; for
+everything, whichever PC saw it last wins.
+
+- **Shared:** level, class, `$xp`, zone, bind point, guild, bank platinum, inventory, spellbook, friends and when they were
+  last seen, friend notes, and kills from the last two days (so long spawn timers carry over).
+- **Not shared:** chat logs, map position and trail, buffs, loot list, timers started by hand, hidden characters, and
+  settings.
+- Changes are written every couple of minutes while you play and once more when WhereEQ closes. Give the cloud app a
+  moment to upload before you turn the PC off.
+- A character whose files you delete on one PC still shows there while the other PC has it; hide it instead.
+
 ## Building
 
 Requires the .NET 10 SDK.

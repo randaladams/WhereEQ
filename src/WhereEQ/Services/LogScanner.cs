@@ -140,6 +140,70 @@ public sealed class LogState
         if (f == null) Friends.Add(f = new FriendInfo { Name = name });
         return f;
     }
+
+    // ---- sharing between PCs (SharedFolder)
+
+    /// <summary>Kills older than this aren't shared; the timers window doesn't list them either.</summary>
+    private static readonly TimeSpan SharedKills = TimeSpan.FromDays(2);
+
+    /// <summary>A copy with only what other PCs can use: no file path, map trail, buffs, loot or half-read groups.</summary>
+    public LogState Facts()
+    {
+        var since = DateTime.Now - SharedKills;
+        var f = (LogState)MemberwiseClone();
+        f.Path = ""; f.Offset = 0;
+        f.Trail = new(); f.Spells = new(); f.Loot = new();
+        f.Kills = Copy(Kills).Where(k => k.Time > since).ToList();
+        f.Friends = Copy(Friends);
+        f.ForgetPosition();
+        f.Casting = null; f.CastingSince = null; f.MeleeTarget = null; f.MeleeSeen = null; f.SongEnded = null;
+        f.PendingTime = null; f.PendingFaction = null; f.PendingXp = f.PendingSlain = 0; f.PendingQuest = false;
+        f.InFriendsList = false;
+        return f;
+    }
+
+    /// <summary>This log plus what another PC's log of the same character knows: each fact from whoever saw it last.
+    /// Returns a copy; what only makes sense here (position, buffs, loot) stays this PC's.</summary>
+    public LogState MergedWith(LogState other)
+    {
+        static bool Newer(DateTime? theirs, DateTime? ours) => theirs != null && (ours == null || theirs > ours);
+        var m = (LogState)MemberwiseClone();
+        if (Newer(other.LastLine, LastLine))
+        {
+            m.LastLine = other.LastLine;
+            if (other.Zone != null && other.Zone != Zone) { m.Zone = other.Zone; m.ForgetPosition(); m.Trail = new(); }
+        }
+        if (Newer(other.LevelSeen, LevelSeen)) { m.Level = other.Level; m.LevelSeen = other.LevelSeen; }
+        if (Newer(other.XpSeen, XpSeen)) { m.XpPercent = other.XpPercent; m.XpLevel = other.XpLevel; m.XpSeen = other.XpSeen; }
+        if (Newer(other.BankPlatSeen, BankPlatSeen)) { m.BankPlat = other.BankPlat; m.BankPlatSeen = other.BankPlatSeen; }
+        if (Newer(other.GuildSeen, GuildSeen)) { m.Guild = other.Guild; m.GuildSeen = other.GuildSeen; }
+        if (Newer(other.BindSeen, BindSeen)) { m.BindZone = other.BindZone; m.BindSeen = other.BindSeen; m.BindHow = other.BindHow; }
+        m.Class ??= other.Class;
+
+        if (other.Friends.Count > 0)
+            m.Friends = Copy(Friends).Concat(other.Friends).GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+                                     .Select(g => g.OrderByDescending(f => f.LastOnline ?? DateTime.MinValue).First()).ToList();
+        if (other.Kills.Count > 0)
+            m.Kills = Copy(Kills).Concat(other.Kills).DistinctBy(k => (k.Name, k.Time)).OrderBy(k => k.Time).ToList();
+        return m;
+    }
+
+    private void ForgetPosition()
+    {
+        MapX = MapY = LocZ = null; LocSeen = null; LocZone = null; Heading = null; HeadingSeen = null;
+    }
+
+    /// <summary>Copies a list the log reader may be adding to on its own thread.</summary>
+    private static List<T> Copy<T>(List<T> list)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            try { return list.ToList(); }
+            catch (ArgumentException) { }
+            catch (InvalidOperationException) { }
+        }
+        return new();
+    }
 }
 
 /// <summary>
