@@ -178,6 +178,11 @@ Format notes learned from real data:
   "X ← Somebody"; no Valuable alert for offers. `Settings.PriceUrl` (null = `PriceLookup.DefaultUrl`) →
   `PriceLookup.UrlTemplate` with `{server}`/`{item}` (escaped); changing it clears the price cache; Settings shows an
   example address and refuses ones without `{item}` or not http(s) (saved as null = default).
+- `android/` — **WhereEQ for Android** (branch `android-app`): read-only phone viewer for the shared-folder file
+  (`WhereEQ-<PC>-<id>.json`, from the `shared-folder` branch). Opens the file through Android's picker (Google Drive app),
+  read permission only, merges several PCs' files newest-fact-wins like `LogState.MergedWith`. `core/` is plain Kotlin
+  (own JSON reader, inventory reading ported from `InventoryParser`), testable on a PC with `kotlinc`. Built by
+  `.github/workflows/android.yml` (only on changes under `android/`); `main` publishes the `android-latest` release.
 - `Services/RecycleBin.cs` — `SHFileOperation` to send deleted character files to the Recycle Bin.
 
 ## Verifying UI without EverQuest
