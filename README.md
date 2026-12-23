@@ -5,8 +5,7 @@ EverQuest client writes and keeps them up to date while you play.
 
 - **Find item**: search every character's equipped gear, bags and bank at once.
 - **Characters**: level, class, zone, bind point and free bag/bank space for each character.
-- **Friends**: friends from all your characters' logs, with level, class, where they were last seen and
-  your own notes about them.
+- **Friends**: friends from all your characters' logs, with level, class and where they were last seen.
 - **Spells**: spells each character is missing for their class and level (lists from the P1999 wiki).
 
 ## Map overlay
@@ -172,35 +171,6 @@ type a new one.
 **Bank platinum:** the game doesn't log it either, so type `$P10000` (or `$p 10,000`) the same way to record that
 the character has 10,000 platinum in the bank. The Characters tab shows it in **Bank pp**; hover for when you
 typed it. Type it again whenever it changes.
-
-**Friend notes:** type `$friend Somebody great healer, helped with my epic` to remember why someone is a friend.
-The Friends tab shows it in the **Note** column (hover for all of it and when you typed it). Notes are shared by all
-your characters.
-
-- Typing a new note for the same name replaces the old one; `$friend Somebody` with nothing after it removes it.
-- Someone who isn't on a friends list is listed too, as "(note only)". The note doesn't `/friend` them for you.
-- It's ordinary chat, so whoever is in that channel sees what you type. Only lines your own character typed count.
-
-## Playing on two PCs
-
-WhereEQ can share your characters and friend notes between PCs through a folder that Google Drive, OneDrive or Dropbox
-keeps in sync:
-
-1. Install Google Drive for desktop (or OneDrive, Dropbox) on both PCs, with the same account, and make a folder in it,
-   e.g. `WhereEQ`.
-2. On each PC: Settings → Folders → **Shared folder** → pick that folder. The game folders stay each PC's own.
-
-The status bar then says `shared with HOME-PC (2h ago)`. Each PC writes one small file there and reads the other's; for
-everything, whichever PC saw it last wins. Each PC also keeps `WhereEQ.json` there, with both PCs merged: that's the
-one file to pick in the phone app.
-
-- **Shared:** level, class, `$xp`, zone, bind point, guild, bank platinum, inventory, spellbook, friends and when they were
-  last seen, and friend notes.
-- **Not shared:** chat logs, anything of the moment (map position and trail, spawn timers, buffs, loot list), hidden
-  characters, and settings.
-- Changes are written every couple of minutes while you play and once more when WhereEQ closes. Give the cloud app a
-  moment to upload before you turn the PC off.
-- A character whose files you delete on one PC still shows there while the other PC has it; hide it instead.
 
 ## Building
 

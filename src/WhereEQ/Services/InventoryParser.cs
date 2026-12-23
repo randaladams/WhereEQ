@@ -27,16 +27,14 @@ public static partial class InventoryParser
     /// <summary>P1999 (classic client rules) has 8 bank slots; the file lists 16.</summary>
     public const int DefaultBankSlots = 8;
 
-    public static CharacterInventory Parse(string path, int bankSlots = DefaultBankSlots) =>
-        Parse(CharacterFromFile(path), FileUtil.ReadLinesShared(path).ToList(), File.GetLastWriteTime(path), path, bankSlots);
-
-    /// <summary>Parses the file's lines (also those another PC shared, with an empty <paramref name="path"/>).</summary>
-    public static CharacterInventory Parse(string character, List<string> lines, DateTime snapshot, string path, int bankSlots)
+    public static CharacterInventory Parse(string path, int bankSlots = DefaultBankSlots)
     {
-        var inv = new CharacterInventory { Character = character, FilePath = path, SnapshotTime = snapshot, Lines = lines };
+        var character = CharacterFromFile(path);
+        var snapshot = File.GetLastWriteTime(path);
+        var inv = new CharacterInventory { Character = character, FilePath = path, SnapshotTime = snapshot };
 
         var rows = new List<Row>();
-        foreach (var line in lines)
+        foreach (var line in FileUtil.ReadLinesShared(path))
         {
             var cols = line.Split('\t');
             if (cols.Length < 4 || cols[0].Equals("Location", StringComparison.OrdinalIgnoreCase)) continue;

@@ -34,10 +34,7 @@ public sealed class CharacterInventory
     /// <summary>Every general inventory slot (General1-8) in order, including empty ones.</summary>
     public List<BankSlot> GeneralSlots { get; } = new();
     public required string Character { get; init; }
-    /// <summary>Empty when it came from another PC (shared folder).</summary>
     public required string FilePath { get; init; }
-    /// <summary>The file as written by the game, for sharing with other PCs.</summary>
-    public List<string> Lines { get; init; } = new();
     public DateTime SnapshotTime { get; init; }
     public List<InventoryItem> Items { get; } = new();
     public int BagSlotsTotal { get; set; }

@@ -140,64 +140,6 @@ public sealed class LogState
         if (f == null) Friends.Add(f = new FriendInfo { Name = name });
         return f;
     }
-
-    // ---- sharing between PCs (SharedFolder)
-
-    /// <summary>A copy with only lasting facts for other PCs: no file path, and nothing of the moment (map position and
-    /// trail, kills/spawn timers, buffs, loot, half-read groups).</summary>
-    public LogState Facts()
-    {
-        var f = (LogState)MemberwiseClone();
-        f.Path = ""; f.Offset = 0;
-        f.Trail = new(); f.Kills = new(); f.Spells = new(); f.Loot = new();
-        f.Friends = Copy(Friends);
-        f.ForgetPosition();
-        f.Casting = null; f.CastingSince = null; f.MeleeTarget = null; f.MeleeSeen = null; f.SongEnded = null;
-        f.PendingTime = null; f.PendingFaction = null; f.PendingXp = f.PendingSlain = 0; f.PendingQuest = false;
-        f.InFriendsList = false;
-        return f;
-    }
-
-    /// <summary>This log plus what another PC's log of the same character knows: each fact from whoever saw it last.
-    /// Returns a copy; what only makes sense here (position, kills, buffs, loot) stays this PC's.</summary>
-    public LogState MergedWith(LogState other)
-    {
-        static bool Newer(DateTime? theirs, DateTime? ours) => theirs != null && (ours == null || theirs > ours);
-        var m = (LogState)MemberwiseClone();
-        if (Newer(other.LastLine, LastLine))
-        {
-            m.LastLine = other.LastLine;
-            if (other.Zone != null && other.Zone != Zone) { m.Zone = other.Zone; m.ForgetPosition(); m.Trail = new(); }
-        }
-        if (Newer(other.LevelSeen, LevelSeen)) { m.Level = other.Level; m.LevelSeen = other.LevelSeen; }
-        if (Newer(other.XpSeen, XpSeen)) { m.XpPercent = other.XpPercent; m.XpLevel = other.XpLevel; m.XpSeen = other.XpSeen; }
-        if (Newer(other.BankPlatSeen, BankPlatSeen)) { m.BankPlat = other.BankPlat; m.BankPlatSeen = other.BankPlatSeen; }
-        if (Newer(other.GuildSeen, GuildSeen)) { m.Guild = other.Guild; m.GuildSeen = other.GuildSeen; }
-        if (Newer(other.BindSeen, BindSeen)) { m.BindZone = other.BindZone; m.BindSeen = other.BindSeen; m.BindHow = other.BindHow; }
-        m.Class ??= other.Class;
-
-        if (other.Friends.Count > 0)
-            m.Friends = Copy(Friends).Concat(other.Friends).GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
-                                     .Select(g => g.OrderByDescending(f => f.LastOnline ?? DateTime.MinValue).First()).ToList();
-        return m;
-    }
-
-    private void ForgetPosition()
-    {
-        MapX = MapY = LocZ = null; LocSeen = null; LocZone = null; Heading = null; HeadingSeen = null;
-    }
-
-    /// <summary>Copies a list the log reader may be adding to on its own thread.</summary>
-    private static List<T> Copy<T>(List<T> list)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            try { return list.ToList(); }
-            catch (ArgumentException) { }
-            catch (InvalidOperationException) { }
-        }
-        return new();
-    }
 }
 
 /// <summary>
@@ -246,28 +188,6 @@ public static partial class LogScanner
     // "$P10000" / "$p 10,000" (platinum in the bank). "$xp" never matches: the "$" must be followed by "p".
     [GeneratedRegex(@"\$p\s*(?<pp>\d[\d,]*)\b", RegexOptions.IgnoreCase)]
     private static partial Regex PlatTag();
-
-    // "$friend Somebody great healer" as the whole chat message. No text after the name = remove the note.
-    [GeneratedRegex(@"^\$friend\s+(?<name>[A-Za-z]+)(?:[\s:,-]+(?<note>.*))?$", RegexOptions.IgnoreCase)]
-    private static partial Regex FriendTag();
-
-    /// <summary>"You say, '$friend Somebody great healer'" typed by this character (any channel), never by anyone
-    /// else. <paramref name="note"/> is empty when only a name was typed.</summary>
-    internal static bool TryParseFriendNote(string msg, out string friend, out string note)
-    {
-        friend = note = "";
-        if (!msg.StartsWith("You ")) return false;
-        var q = msg.IndexOf(", '", StringComparison.Ordinal);
-        if (q < 0) return false;
-        var text = msg[(q + 3)..];
-        if (text.EndsWith('\'')) text = text[..^1]; // the closing quote only: the note may end in one itself
-        if (FriendTag().Match(text.Trim()) is not { Success: true } m) return false;
-        // Player names are one capitalized word, however it was typed.
-        var n = m.Groups["name"].Value;
-        friend = char.ToUpperInvariant(n[0]) + n[1..].ToLowerInvariant();
-        note = m.Groups["note"].Value.Trim();
-        return true;
-    }
 
     [GeneratedRegex(@"^You have gained a level! Welcome to level (?<lvl>\d+)!")]
     private static partial Regex LevelUp();
@@ -369,14 +289,6 @@ public static partial class LogScanner
                     state.Trail.Add(new TrailPoint(p.X, p.Y, ts ?? DateTime.Now));
                     if (state.Trail.Count > LogState.TrailMax) state.Trail.RemoveRange(0, state.Trail.Count - LogState.TrailMax);
                 }
-                continue;
-            }
-
-            // "$friend Somebody great healer" typed by this character only. Before $xp and $P: a note may contain them.
-            if (msg.StartsWith("You ") && msg.Contains("'$friend", StringComparison.OrdinalIgnoreCase) &&
-                TryParseFriendNote(msg, out var noteFor, out var note))
-            {
-                FriendNotes.Set(noteFor, note, ts ?? DateTime.Now);
                 continue;
             }
 

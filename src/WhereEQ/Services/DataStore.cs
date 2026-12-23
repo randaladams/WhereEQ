@@ -19,10 +19,6 @@ public sealed class DataStore : IDisposable
     private readonly HashSet<string> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FileSystemWatcher> _watchers = new();
     private Timer? _debounce;
-    private SharedFolder? _shared;
-
-    /// <summary>Shared folder state for the status bar; null when it's off.</summary>
-    public string? SharedStatus => _shared?.Status;
 
     public Settings Settings { get; }
     public SpellDatabase Spells { get; }
@@ -104,12 +100,6 @@ public sealed class DataStore : IDisposable
             _watchers.Add(w);
         }
 
-        if (!string.IsNullOrWhiteSpace(Settings.SharedFolder))
-        {
-            _shared = new SharedFolder(Settings.SharedFolder, Environment.MachineName, Settings.PcId, LocalForSharing, () => Changed?.Invoke());
-            _shared.Start(); // in the background: a cloud drive can be slow or offline
-        }
-
         Changed?.Invoke();
     });
 
@@ -169,7 +159,7 @@ public sealed class DataStore : IDisposable
     /// <summary>The log facts the tabs show; if these don't change, only the map needs to refresh.</summary>
     private static string Signature(LogState s) =>
         $"{s.Level}|{s.Class}|{s.Zone}|{s.BindZone}|{s.Guild}|{s.GuildSeen.HasValue}|{s.Friends.Count}|" +
-        $"{s.XpPercent}|{s.BankPlat}|{FriendNotes.Revision}|" +
+        $"{s.XpPercent}|{s.BankPlat}|" +
         $"{s.Friends.Select(f => f.LastOnline ?? DateTime.MinValue).DefaultIfEmpty().Max():O}";
 
     private void Remove(string path)
@@ -275,52 +265,36 @@ public sealed class DataStore : IDisposable
         catch { /* not fatal */ }
     }
 
-    /// <summary>This PC's characters for the shared folder: only what our own files say.</summary>
-    private List<SharedCharacter> LocalForSharing()
-    {
-        lock (_lock)
-            return MergeLocal().Values.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Select(c => new SharedCharacter
-            {
-                Name = c.Name, Log = c.Log?.Facts(),
-                Inventory = c.Inventory?.Lines, InventoryTime = c.Inventory?.SnapshotTime,
-                Spellbook = c.Spellbook, SpellbookTime = c.SpellbookTime,
-                IniFriends = c.IniFriends, IniTime = c.IniTime,
-            }).ToList();
-    }
-
-    /// <summary>Adds what other PCs shared: newer files and facts win, and characters only they have are added.</summary>
-    private void AddShared(Dictionary<string, Character> chars)
-    {
-        if (_shared == null) return;
-        var wantServer = Settings.LogServer?.Trim();
-        foreach (var s in _shared.Others.SelectMany(o => o.Characters))
-        {
-            if (string.IsNullOrEmpty(s.Name)) continue;
-            if (!string.IsNullOrEmpty(wantServer) && s.Log is { Server.Length: > 0 } sl &&
-                !sl.Server.Equals(wantServer, StringComparison.OrdinalIgnoreCase)) continue;
-            if (!chars.TryGetValue(s.Name, out var c)) chars[s.Name] = c = new Character { Name = s.Name };
-
-            if (s.Inventory != null && s.InventoryTime is { } it && (c.Inventory == null || it > c.Inventory.SnapshotTime))
-                c.Inventory = s.Parsed ??= InventoryParser.Parse(s.Name, s.Inventory, it, "", Settings.BankSlots);
-            if (s.Spellbook != null && s.SpellbookTime is { } st && (c.SpellbookTime == null || st > c.SpellbookTime))
-            { c.Spellbook = s.Spellbook; c.SpellbookTime = st; } // SpellbookPath stays this PC's file, if any
-            // The .ini here is what the game uses here, so another PC's list only fills in when there's none.
-            if (c.IniPath == null && s.IniFriends != null && (c.IniTime == null || s.IniTime > c.IniTime))
-            { c.IniFriends = s.IniFriends; c.IniTime = s.IniTime; }
-            if (s.Log != null)
-                c.Log = c.Log == null ? s.Log
-                    : c.Log.Server.Equals(s.Log.Server, StringComparison.OrdinalIgnoreCase) ? c.Log.MergedWith(s.Log)
-                    : c.Log; // same name on another server is someone else
-        }
-    }
-
     /// <summary>Snapshot of all characters, merged from every source.</summary>
     public List<Character> GetCharacters()
     {
         lock (_lock)
         {
-            var chars = MergeLocal();
-            AddShared(chars);
+            var chars = new Dictionary<string, Character>(StringComparer.OrdinalIgnoreCase);
+            Character Get(string name) => chars.TryGetValue(name, out var c) ? c : chars[name] = new Character { Name = name };
+
+            foreach (var inv in _inventories.Values)
+            {
+                var c = Get(inv.Character);
+                if (c.Inventory == null || inv.SnapshotTime > c.Inventory.SnapshotTime) c.Inventory = inv;
+            }
+            foreach (var (path, (spells, time)) in _spellbooks)
+            {
+                var c = Get(SpellbookParser.CharacterFromFile(path));
+                if (c.SpellbookTime == null || time > c.SpellbookTime) { c.Spellbook = spells; c.SpellbookTime = time; c.SpellbookPath = path; }
+            }
+            foreach (var log in _logs.Values)
+            {
+                var c = Get(log.Character);
+                if (c.Log == null || (log.LastLine ?? DateTime.MinValue) > (c.Log.LastLine ?? DateTime.MinValue)) c.Log = log;
+            }
+            // The EQ folder keeps .ini files for every character ever played; only attach them to characters we
+            // already know from inventory/spellbook/log files so old characters don't clutter the list.
+            foreach (var (iniPath, (character, friends, time)) in _inis)
+            {
+                if (!chars.TryGetValue(character, out var c)) continue;
+                if (c.IniTime == null || time > c.IniTime) { c.IniFriends = friends; c.IniTime = time; c.IniPath = iniPath; }
+            }
             foreach (var c in chars.Values)
             {
                 c.Hidden = Settings.HiddenCharacters.Contains(c.Name, StringComparer.OrdinalIgnoreCase);
@@ -332,43 +306,11 @@ public sealed class DataStore : IDisposable
         }
     }
 
-    /// <summary>Characters from this PC's files. Call with _lock held.</summary>
-    private Dictionary<string, Character> MergeLocal()
-    {
-        var chars = new Dictionary<string, Character>(StringComparer.OrdinalIgnoreCase);
-        Character Get(string name) => chars.TryGetValue(name, out var c) ? c : chars[name] = new Character { Name = name };
-
-        foreach (var inv in _inventories.Values)
-        {
-            var c = Get(inv.Character);
-            if (c.Inventory == null || inv.SnapshotTime > c.Inventory.SnapshotTime) c.Inventory = inv;
-        }
-        foreach (var (path, (spells, time)) in _spellbooks)
-        {
-            var c = Get(SpellbookParser.CharacterFromFile(path));
-            if (c.SpellbookTime == null || time > c.SpellbookTime) { c.Spellbook = spells; c.SpellbookTime = time; c.SpellbookPath = path; }
-        }
-        foreach (var log in _logs.Values)
-        {
-            var c = Get(log.Character);
-            if (c.Log == null || (log.LastLine ?? DateTime.MinValue) > (c.Log.LastLine ?? DateTime.MinValue)) c.Log = log;
-        }
-        // The EQ folder keeps .ini files for every character ever played; only attach them to characters we
-        // already know from inventory/spellbook/log files so old characters don't clutter the list.
-        foreach (var (iniPath, (character, friends, time)) in _inis)
-        {
-            if (!chars.TryGetValue(character, out var c)) continue;
-            if (c.IniTime == null || time > c.IniTime) { c.IniFriends = friends; c.IniTime = time; c.IniPath = iniPath; }
-        }
-        return chars;
-    }
-
     public void Dispose()
     {
         foreach (var w in _watchers) w.Dispose();
         _watchers.Clear();
         _debounce?.Dispose();
-        _shared?.Dispose();
         SaveLogCache();
     }
 }

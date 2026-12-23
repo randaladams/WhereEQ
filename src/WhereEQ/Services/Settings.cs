@@ -160,11 +160,6 @@ public sealed class Settings
     /// <summary>Only read logs for this server (the part after the name in eqlog_Name_SERVER.txt). Blank = all.</summary>
     public string? LogServer { get; set; }
 
-    /// <summary>Folder kept in sync by Google Drive, OneDrive, ... to share with your other PCs; null = off.</summary>
-    public string? SharedFolder { get; set; }
-    /// <summary>Tells this PC's file in the shared folder apart from the others' (with the PC's name).</summary>
-    public string PcId { get; set; } = Guid.NewGuid().ToString("N")[..8];
-
     public bool AlwaysOnTop { get; set; }
 
     /// <summary>EverQuest map files (&lt;P1999 folder&gt;\maps). Blank = "maps" under the inventory folder.</summary>
@@ -193,8 +188,7 @@ public sealed class Settings
     public int BankSlots { get; set; } = InventoryParser.DefaultBankSlots;
 
     public bool HasAnyFolder =>
-        !string.IsNullOrWhiteSpace(InventoryFolder) || !string.IsNullOrWhiteSpace(SpellbookFolder) || !string.IsNullOrWhiteSpace(LogFolder) ||
-        !string.IsNullOrWhiteSpace(SharedFolder);
+        !string.IsNullOrWhiteSpace(InventoryFolder) || !string.IsNullOrWhiteSpace(SpellbookFolder) || !string.IsNullOrWhiteSpace(LogFolder);
 
     public Settings Clone() => (Settings)MemberwiseClone();
 

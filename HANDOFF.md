@@ -11,9 +11,7 @@ client writes and keeps them live while you play. This file is the starting poin
   single-file publish (`out/small`, needs the .NET 10 Desktop Runtime) so it's a few MB instead of ~60.
 - The owner tests on a separate "test PC" that has P1999 installed; **EverQuest is not installed on the dev
   machine**, so features are verified with sample files + rendered snapshots (see *Verifying UI* below).
-- Status: `$friend Name note` friend notes and the shared folder for two PCs are next (branches
-  `friend-notes` and, on top of it, `shared-folder`; neither seen live yet), on top of
-  build **0.1.39** ($P bank platinum; timer ✕/🔔 spaced out, bell clickable while locked) after 0.1.38
+- Status: build **0.1.39** ($P bank platinum; timer ✕/🔔 spaced out, bell clickable while locked) after 0.1.38
   (trade offers in the loot list; price lookup address is a setting), 0.1.37 (loot
   list/price lookups optional; Map and Timers buttons toggle; app icon; Settings in three tabs), 0.1.36 (loot list with pigparse.org prices + "Valuable loot" alert), 0.1.35 (Bard songs on
   mobs in the buffs list), 0.1.34 ($xpNN typed by your character =
@@ -46,8 +44,7 @@ client writes and keeps them live while you play. This file is the starting poin
 - No NuGet dependencies. Single project: `src/WhereEQ/WhereEQ.csproj`.
 - Release = self-contained single-file `win-x64` exe + `Data\` folder (spell lists, maps). Workflow:
   `.github/workflows/build.yml` (version `0.1.<run_number>`, shown in the window title).
-- Settings + log read-positions live in `%LocalAppData%\WhereEQ\` (`settings.json`, `logstate.json`,
-  `friendnotes.json`).
+- Settings + log read-positions live in `%LocalAppData%\WhereEQ\` (`settings.json`, `logstate.json`).
 
 ```
 dotnet run --project src/WhereEQ          # dev
@@ -70,7 +67,7 @@ Format notes learned from real data:
   `<loc>-SlotN` rows exist for it. CRLF.
 - Spellbook: `level<TAB>name` (names use backticks: `Selo`s`); compared with `'` normalised.
 - Log lines: `[Tue Nov 10 15:16:42 2026] message`, CRLF, Latin-1. Scanner reads incrementally from a saved
-  offset; `LogState.CurrentVersion` (now **7**) forces a one-time re-read when the parser learns new things.
+  offset; `LogState.CurrentVersion` (now **6**) forces a one-time re-read when the parser learns new things.
   Extracted: level/class (`/who` of self `[51 Rake] Name (Halfling) <Guild>`, level-up), zone
   (`You have entered X.`), bind (`You are currently bound in: X` from `/char`; `You feel yourself bind to the
   area.` = current zone), guild (self `/who` tag; no tag = none), friends (`X is now/no longer your friend.`,
@@ -80,11 +77,6 @@ Format notes learned from real data:
   once the level differs. Shown as "60 (78%)" in the Characters Lvl column, details in its tooltip.
   `$P10000` (0.1.39): same "You ..." chat rule; `BankPlat`/`BankPlatSeen`, Characters "Bank pp" column. Both
   `XpPercent` and `BankPlat` are in `DataStore.Signature` so the tab refreshes as soon as they're typed.
-- `$friend Name note`: same "You ..." chat rule, must be the whole message, checked **before** `$xp`/`$P` (a
-  note may contain them). `LogScanner.TryParseFriendNote` → `Services/FriendNotes.cs`, stored in
-  `friendnotes.json`, not the log state, so notes survive deleted logs. Newest wins per name; a removed note stays
-  as an empty one so older lines can't bring it back. `FriendNotes.Revision` is in `DataStore.Signature`. Friends
-  tab "Note" column; names on no friends list show as "(note only)". No log version bump (new syntax).
 - `/loc` prints **Y, X, Z**; map files use **(-X, -Y)** (`MapData.FromLoc`). Verified: 10,645 of 10,647 logged
   East Commonlands locs fall inside the ecommons map with this transform.
 - Seen in bigger logs (Shadow Knight 2.4M lines, Bard 1.7M): stray NUL bytes (harmless: such lines don't match
@@ -186,19 +178,11 @@ Format notes learned from real data:
   "X ← Somebody"; no Valuable alert for offers. `Settings.PriceUrl` (null = `PriceLookup.DefaultUrl`) →
   `PriceLookup.UrlTemplate` with `{server}`/`{item}` (escaped); changing it clears the price cache; Settings shows an
   example address and refuses ones without `{item}` or not http(s) (saved as null = default).
-- `Services/SharedFolder.cs` — sharing between PCs (the owner plays at work and at home, one at a time) through a
-  folder synced by Google Drive etc.; no cloud API. `Settings.SharedFolder` + `PcId`. Each PC writes only
-  `WhereEQ-<PC>-<id>.json` and reads the others', so there are no write conflicts (a "conflicted copy" of our own file is
-  recognised by its id). Polled every 15 s off the UI thread (cloud drives have no reliable file events); written at most
-  every 2 min, 10 min if only `LastLine` moved, and on `Dispose` (5 s limit). `DataStore.LocalForSharing` gives **only
-  local** data (`LogState.Facts()` strips paths, trail, kills, buffs, loot: the owner
-  wants lasting character info only, nothing of the moment), never what was read from others.
-  `DataStore.AddShared` merges per fact by its "seen" time (`LogState.MergedWith`, on a copy: the live `LogState` is never
-  changed); notes merge into `FriendNotes`. Also writes `WhereEQ.json` (`SharedFolder.CombinedName`): all PCs merged
-  (`Combine`), for the phone app so it needs one file; same format, `Id` "combined"; never read by PCs; rewritten only
-  when its content changes. A new `LogState` field needs a line in `Facts` (if private/local) or
-  `MergedWith` (if shared). `Character.Files` must only list local files (shared ones have an empty path). Log times have no
-  time zone, so PCs in different zones would compare wrongly.
+- `android/` — **WhereEQ for Android** (branch `android-app`): read-only phone viewer for the shared-folder file
+  (`WhereEQ-<PC>-<id>.json`, from the `shared-folder` branch). Opens the file through Android's picker (Google Drive app),
+  read permission only, merges several PCs' files newest-fact-wins like `LogState.MergedWith`. `core/` is plain Kotlin
+  (own JSON reader, inventory reading ported from `InventoryParser`), testable on a PC with `kotlinc`. Built by
+  `.github/workflows/android.yml` (only on changes under `android/`); `main` publishes the `android-latest` release.
 - `Services/RecycleBin.cs` — `SHFileOperation` to send deleted character files to the Recycle Bin.
 
 ## Verifying UI without EverQuest

@@ -19,12 +19,7 @@ In game
   /who (yourself)         - records your level and class in the log
   /char                   - records your bind point in the log (binding also updates it)
   $xp78 (in any chat)     - records that you're 78% into your level (shown on the Characters tab)
-  $friend Name a note     - saves a note about a friend (Friends tab); anyone in that chat sees you type it
   /friends                - records which friends are online, with level/class/zone
   /log on                 - logging must be on for level/class/zone/bind/friends, timers and buffs
 
-Two PCs
-  Settings > Folders > Shared folder: pick the same Google Drive / OneDrive / Dropbox folder on both PCs to share
-  characters and friend notes. Chat logs are never copied there.
-
-Your settings are stored in %LocalAppData%\WhereEQ (settings.json, logstate.json, friendnotes.json).
+Your settings are stored in %LocalAppData%\WhereEQ (settings.json, logstate.json).

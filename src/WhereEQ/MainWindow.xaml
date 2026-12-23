@@ -239,21 +239,13 @@
                               HeadersVisibility="Column" GridLinesVisibility="None">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Friend" Binding="{Binding Name}" Width="140"/>
-                            <DataGridTextColumn Header="Note" Binding="{Binding NoteText}" Width="2*" MinWidth="120">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock" BasedOn="{x:Static DataGridTextColumn.DefaultElementStyle}">
-                                        <Setter Property="ToolTip" Value="{Binding NoteTip}"/>
-                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
                             <DataGridTextColumn Header="Lvl" Binding="{Binding Level}" Width="50"/>
                             <DataGridTextColumn Header="Class" Binding="{Binding Class}" Width="120"/>
                             <DataGridTextColumn Header="Race" Binding="{Binding Race}" Width="100"/>
                             <DataGridTextColumn Header="Guild" Binding="{Binding Guild}" Width="150"/>
                             <DataGridTextColumn Header="Last seen online" Binding="{Binding LastOnlineText}" Width="130"/>
                             <DataGridTextColumn Header="Where" Binding="{Binding Zone}" Width="120"/>
-                            <DataGridTextColumn Header="Friend of" Binding="{Binding FriendOf}" Width="*" MinWidth="90"/>
+                            <DataGridTextColumn Header="Friend of" Binding="{Binding FriendOf}" Width="*"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

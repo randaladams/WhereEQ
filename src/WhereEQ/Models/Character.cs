@@ -18,9 +18,9 @@ public sealed class Character
     /// <summary>Hidden from every tab (Settings.HiddenCharacters); files are untouched.</summary>
     public bool Hidden { get; set; }
 
-    /// <summary>Every file on this PC that WhereEQ knows for this character.</summary>
+    /// <summary>Every file WhereEQ knows for this character.</summary>
     public IEnumerable<string> Files =>
-        new[] { Inventory?.FilePath, SpellbookPath, Log?.Path, IniPath }.OfType<string>().Where(f => f.Length > 0);
+        new[] { Inventory?.FilePath, SpellbookPath, Log?.Path, IniPath }.OfType<string>();
 
     /// <summary>Most recent change to any of this character's files (or log line).</summary>
     public DateTime? LastActivity =>
