@@ -1,8 +1,0 @@
-# Plugin versions in ONE place (same as StopTime). The app has no library dependencies.
-[versions]
-agp = "8.13.2"
-kotlin = "2.4.21"
-
-[plugins]
-android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }

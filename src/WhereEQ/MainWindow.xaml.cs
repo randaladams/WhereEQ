@@ -28,8 +28,11 @@ public partial class MainWindow : Window
     public sealed record SpellRow(int Level, string Name, string Status);
     public sealed record SpellCharacterRow(string Name, string Summary, Character Character);
     public sealed record FriendRow(string Name, int? Level, string? Class, string? Race, string? Guild,
-                                   DateTime? LastOnline, string? Zone, string FriendOf)
+                                   DateTime? LastOnline, string? Zone, string FriendOf, FriendNote? Note = null)
     {
+        public string NoteText => Note?.Text ?? "";
+        public string NoteTip => Note is { } n ? $"{n.Text}\n\nTyped {n.Time:MMM d yyyy, h:mm tt}"
+            : $"Type $friend {Name} and a note in any chat to remember why they're a friend.";
         public string LastOnlineText => LastOnline is { } t ? Character.Ago(t) : "not seen";
     }
 
@@ -101,6 +104,7 @@ public partial class MainWindow : Window
         _settings.SpellbookFolder = r.SpellbookFolder;
         _settings.LogFolder = r.LogFolder;
         _settings.IniFolder = r.IniFolder;
+        _settings.SharedFolder = r.SharedFolder;
         _settings.IncludeSubfolders = r.IncludeSubfolders;
         _settings.LogServer = r.LogServer;
         _settings.AlwaysOnTop = r.AlwaysOnTop;
@@ -394,7 +398,7 @@ public partial class MainWindow : Window
         var logs = _characters.Count(c => c.Log != null);
         var spellNote = _spellDb.IsEmpty ? "  ·  no spell reference data installed" : $"  ·  spell lists for {_spellDb.Classes.Count} classes";
         var hidden = _allCharacters.Count - _characters.Count;
-        StatusText.Text = $"{_characters.Count} characters{(hidden > 0 ? $" ({hidden} hidden)" : "")}  ·  {inv} inventories  ·  {books} spellbooks  ·  {logs} logs{spellNote}  ·  updated {DateTime.Now:HH:mm:ss}";
+        StatusText.Text = $"{_characters.Count} characters{(hidden > 0 ? $" ({hidden} hidden)" : "")}  ·  {inv} inventories  ·  {books} spellbooks  ·  {logs} logs{spellNote}{(_store?.SharedStatus is { } shared ? $"  ·  {shared}" : "")}  ·  updated {DateTime.Now:HH:mm:ss}";
     }
 
     // ---------------------------------------------------------------- find item
@@ -708,6 +712,9 @@ public partial class MainWindow : Window
             .ToDictionary(g => g.Key, g => g.OrderByDescending(f => f.LastOnline ?? DateTime.MinValue).First(),
                           StringComparer.OrdinalIgnoreCase);
 
+        // Notes typed in game ("$friend Somebody great healer"), shared by all characters.
+        var notes = FriendNotes.All();
+
         var withFriends = _characters.Where(c => c.FriendNames.Any()).ToList();
         var rows = withFriends
             .SelectMany(c => c.FriendNames.Select(name => (owner: c.Name, name)))
@@ -717,8 +724,16 @@ public partial class MainWindow : Window
                 sightings.TryGetValue(g.Key, out var s);
                 var owners = string.Join(", ", g.Select(x => x.owner).Distinct());
                 return new FriendRow(s?.Name ?? g.First().name, s?.Level, s?.Class, s?.Race, s?.Guild,
-                                     s?.LastOnline, s?.Zone, owners);
+                                     s?.LastOnline, s?.Zone, owners, notes.GetValueOrDefault(g.Key));
             })
+            .ToList();
+        // A note about someone who isn't on any friends list (yet, or any more) is still worth seeing.
+        var listed = rows.Select(r => r.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        rows = rows.Concat(notes.Values.Where(n => !listed.Contains(n.Name)).Select(n =>
+            {
+                sightings.TryGetValue(n.Name, out var s);
+                return new FriendRow(n.Name, s?.Level, s?.Class, s?.Race, s?.Guild, s?.LastOnline, s?.Zone, "(note only)", n);
+            }))
             .OrderByDescending(r => r.LastOnline ?? DateTime.MinValue).ThenBy(r => r.Name)
             .ToList();
         FriendsGrid.ItemsSource = rows;
@@ -729,7 +744,7 @@ public partial class MainWindow : Window
         FriendsSummary.Text = rows.Count == 0
             ? "No friends found yet. Friends come from each character's Name_server.ini in the EverQuest folder, or from /friend and /friends in the logs."
             : $"{rows.Count} friends · lists from {fromIni} .ini file(s)" + (fromLog > 0 ? $" and {fromLog} log(s)" : "") +
-              ". Level, class and zone come from the last /friends or /who that listed them." +
+              ". Level, class and zone come from the last /friends or /who that listed them. Add a note in game: $friend Name your note." +
               (unknown > 0 ? $"  {unknown} character(s) have no .ini or log friends." : "");
     }
 
