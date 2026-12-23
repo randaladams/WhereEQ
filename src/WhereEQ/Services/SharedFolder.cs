@@ -40,6 +40,8 @@ public sealed class SharedPc
 /// write the same file; DataStore merges, newest wins. A PC only ever writes what its own files say, never what it
 /// read here. Polls instead of watching: cloud drives don't raise reliable file events. All file access is off the UI
 /// thread, because a cloud file may have to be downloaded first.
+/// Each PC also writes <see cref="CombinedName"/>: everything from all PCs merged, for the phone app, which then needs
+/// only that one file. PCs never read it (so it can't feed back), and it's only rewritten when its content changes.
 /// </summary>
 public sealed class SharedFolder : IDisposable
 {
@@ -57,6 +59,10 @@ public sealed class SharedFolder : IDisposable
     private string? _lastKey;
     private DateTime? _lastLine;
     private DateTime _lastWrite = DateTime.MinValue;
+    private string? _lastCombined;
+    private bool _othersChanged = true;
+    /// <summary>All PCs merged, for the phone. Doesn't match "WhereEQ-*.json", so PCs don't read it as another PC.</summary>
+    public const string CombinedName = "WhereEQ.json";
     private volatile bool _disposed;
     private volatile bool _available = true;
 
@@ -104,7 +110,9 @@ public sealed class SharedFolder : IDisposable
                 if (_available)
                 {
                     news = ReadOthers();
-                    WriteOwn(writeNow);
+                    _othersChanged |= news;
+                    var (chars, notes, wrote) = WriteOwn(writeNow);
+                    if (wrote || _othersChanged) { WriteCombined(chars, notes); _othersChanged = false; }
                 }
             }
             catch { _available = false; /* offline, locked, ...: next round tries again */ }
@@ -141,7 +149,8 @@ public sealed class SharedFolder : IDisposable
         return changed;
     }
 
-    private void WriteOwn(bool now)
+    /// <summary>Writes our own file if due. Returns what's ours either way, and whether it was written.</summary>
+    private (List<SharedCharacter> Chars, List<FriendNote> Notes, bool Wrote) WriteOwn(bool now)
     {
         var chars = _local();
         var notes = FriendNotes.Export();
@@ -153,7 +162,7 @@ public sealed class SharedFolder : IDisposable
                 try { chars = JsonSerializer.Deserialize<SharedPc>(File.ReadAllText(OwnPath), Json)?.Characters ?? new(); }
                 catch (JsonException) { /* our own file is damaged: replace it */ }
             }
-            if (chars.Count == 0 && notes.Count == 0) return;
+            if (chars.Count == 0 && notes.Count == 0) return (chars, notes, false);
         }
 
         // While playing, "last line" moves every second; that alone isn't worth uploading often.
@@ -163,15 +172,61 @@ public sealed class SharedFolder : IDisposable
         var key = JsonSerializer.Serialize(new { notes, chars }, Json);
         for (var i = 0; i < chars.Count; i++) if (chars[i].Log is { } l) l.LastLine = times[i];
 
-        if (key == _lastKey && lastLine == _lastLine) return;
+        if (key == _lastKey && lastLine == _lastLine) return (chars, notes, false);
         var gap = key != _lastKey ? WriteGap : QuietGap;
-        if (!now && DateTime.UtcNow - _lastWrite < gap) return;
+        if (!now && DateTime.UtcNow - _lastWrite < gap) return (chars, notes, false);
 
         var json = JsonSerializer.Serialize(new SharedPc { Pc = _pc, Id = _id, Written = DateTime.Now, Notes = notes, Characters = chars }, Json);
         // Written in place: swapping in a temp file would look like delete + new file to the cloud drive. A reader that
         // catches it half-written ignores it and tries again.
         File.WriteAllText(OwnPath, json);
         (_lastKey, _lastLine, _lastWrite) = (key, lastLine, DateTime.UtcNow);
+        return (chars, notes, true);
+    }
+
+    /// <summary>Writes <see cref="CombinedName"/>: our characters merged with every other PC's, newest fact wins.</summary>
+    private void WriteCombined(List<SharedCharacter> mine, List<FriendNote> notes)
+    {
+        var all = new Dictionary<string, SharedCharacter>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in mine.Concat(Others.SelectMany(o => o.Characters)))
+        {
+            if (string.IsNullOrEmpty(c.Name)) continue;
+            all[c.Name] = all.TryGetValue(c.Name, out var had) ? Combine(had, c) : c;
+        }
+        if (all.Count == 0 && notes.Count == 0) return;
+        var pcs = new[] { _pc }.Concat(Others.Select(o => o.Pc)).Where(p => p.Length > 0)
+                               .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var data = new SharedPc
+        {
+            Pc = string.Join(" + ", pcs), Id = "combined",
+            Notes = notes, Characters = all.Values.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+        };
+        // Only when something in it changed: two PCs left running then don't keep overwriting each other's copy.
+        var key = JsonSerializer.Serialize(data, Json);
+        if (key == _lastCombined) return;
+        data.Written = DateTime.Now;
+        // In place, like our own file: the phone keeps its permission to the same Drive file.
+        File.WriteAllText(Path.Combine(_folder, CombinedName), JsonSerializer.Serialize(data, Json));
+        _lastCombined = key;
+    }
+
+    private static SharedCharacter Combine(SharedCharacter a, SharedCharacter b)
+    {
+        static bool Newer(DateTime? theirs, DateTime? ours) => theirs != null && (ours == null || theirs > ours);
+        var m = new SharedCharacter
+        {
+            Name = a.Name,
+            Log = a.Log == null ? b.Log : b.Log == null ? a.Log
+                : a.Log.Server.Equals(b.Log.Server, StringComparison.OrdinalIgnoreCase) ? a.Log.MergedWith(b.Log)
+                : Newer(b.Log.LastLine, a.Log.LastLine) ? b.Log : a.Log,
+        };
+        (m.Inventory, m.InventoryTime) = Newer(b.InventoryTime, a.InventoryTime) && b.Inventory != null
+            ? (b.Inventory, b.InventoryTime) : (a.Inventory, a.InventoryTime);
+        (m.Spellbook, m.SpellbookTime) = Newer(b.SpellbookTime, a.SpellbookTime) && b.Spellbook != null
+            ? (b.Spellbook, b.SpellbookTime) : (a.Spellbook, a.SpellbookTime);
+        (m.IniFriends, m.IniTime) = Newer(b.IniTime, a.IniTime) && b.IniFriends != null
+            ? (b.IniFriends, b.IniTime) : (a.IniFriends, a.IniTime);
+        return m;
     }
 
     /// <summary>Last write on the way out, so the other PC gets the end of this session.</summary>

@@ -191,7 +191,8 @@ keeps in sync:
 2. On each PC: Settings → Folders → **Shared folder** → pick that folder. The game folders stay each PC's own.
 
 The status bar then says `shared with HOME-PC (2h ago)`. Each PC writes one small file there and reads the other's; for
-everything, whichever PC saw it last wins.
+everything, whichever PC saw it last wins. Each PC also keeps `WhereEQ.json` there, with both PCs merged: that's the
+one file to pick in the phone app.
 
 - **Shared:** level, class, `$xp`, zone, bind point, guild, bank platinum, inventory, spellbook, friends and when they were
   last seen, and friend notes.

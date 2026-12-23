@@ -194,7 +194,9 @@ Format notes learned from real data:
   local** data (`LogState.Facts()` strips paths, trail, kills, buffs, loot: the owner
   wants lasting character info only, nothing of the moment), never what was read from others.
   `DataStore.AddShared` merges per fact by its "seen" time (`LogState.MergedWith`, on a copy: the live `LogState` is never
-  changed); notes merge into `FriendNotes`. A new `LogState` field needs a line in `Facts` (if private/local) or
+  changed); notes merge into `FriendNotes`. Also writes `WhereEQ.json` (`SharedFolder.CombinedName`): all PCs merged
+  (`Combine`), for the phone app so it needs one file; same format, `Id` "combined"; never read by PCs; rewritten only
+  when its content changes. A new `LogState` field needs a line in `Facts` (if private/local) or
   `MergedWith` (if shared). `Character.Files` must only list local files (shared ones have an empty path). Log times have no
   time zone, so PCs in different zones would compare wrongly.
 - `Services/RecycleBin.cs` — `SHFileOperation` to send deleted character files to the Recycle Bin.
