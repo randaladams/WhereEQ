@@ -61,6 +61,8 @@ public sealed class SoundSettings
     public bool ReadTells { get; set; }
     /// <summary>"Valuable loot" alert: looted items whose pigparse.org price is at least this many platinum.</summary>
     public int LootMinPp { get; set; } = 500;
+    /// <summary>Bard charm: warn this many seconds before the 18-second charm song runs out.</summary>
+    public int CharmWarnSeconds { get; set; } = 4;
 
     public AlertMode ModeOf(LogNotice n)
     {

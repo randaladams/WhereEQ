@@ -165,6 +165,13 @@
                                    Text="When a new line like this shows up in your log: do nothing, beep (each alert has its own tone) or have the Windows voice say it. ▶ tries it."/>
                         <!-- Two columns of alerts, filled in from Sounds.Alerts (+ the spawn timer bell). -->
                         <UniformGrid x:Name="SoundRows" Columns="2"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Bard charm: warn" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="CharmWarnBox" Width="70"
+                                      ToolTip="Seconds before the 18-second charm runs out. Plays with the Spawn timer 🔔 sound setting."/>
+                            <TextBlock Text="seconds before the charm breaks (it lasts 18 seconds; uses the Spawn timer 🔔 sound)"
+                                       Margin="8,0,0,0" Style="{StaticResource Note}"/>
+                        </StackPanel>
                         <TextBlock Text="Voice" Style="{StaticResource Group}"/>
                         <Grid>
                             <Grid.ColumnDefinitions>

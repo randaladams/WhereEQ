@@ -346,22 +346,38 @@ public partial class MainWindow : Window
         return string.Equals(c, "Bard", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Bard charm: an 18-second timer for the mob with a short alert 4 seconds before it ends. A new
-    /// "eyes glaze over" on the same mob restarts it. Opens the timers window if it's closed (it does the alert).</summary>
+    private const int CharmSeconds = 18;
+    /// <summary>"Charm ending" alerts this window plays itself, while the timers window is closed. By mob.</summary>
+    private readonly Dictionary<string, System.Windows.Threading.DispatcherTimer> _charmAlerts = new();
+
+    /// <summary>Bard charm: an 18-second timer for the mob with a short alert SoundSettings.CharmWarnSeconds before it
+    /// ends. A new "eyes glaze over" on the same mob restarts it. Never opens the timers window: a window popping up
+    /// takes the game out of full screen.</summary>
     private void StartBardCharm(string mob)
     {
+        var warn = Math.Clamp(_settings.Sounds.CharmWarnSeconds, 1, CharmSeconds - 1);
         var t = _settings.Timers;
         var name = $"charm: {mob}";
         t.Manual.RemoveAll(m => m.Kind == "charm" && m.Name == name);
         var timer = new ManualTimer
         {
-            Name = name, Start = DateTime.Now, Seconds = 18, AlertSeconds = 4, KeepSeconds = 10, Kind = "charm",
+            Name = name, Start = DateTime.Now, Seconds = CharmSeconds, AlertSeconds = warn, KeepSeconds = 10, Kind = "charm",
         };
         t.Manual.Add(timer);
-        t.Alerts.Add($"manual|{timer.Start.Ticks}|{timer.Name}");
+        // This window plays the warning, open timers window or not (closing it mid-charm mustn't lose the warning),
+        // so the timer row gets no 🔔 of its own.
+        if (_charmAlerts.Remove(mob, out var old)) old.Stop();
+        var alert = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(CharmSeconds - warn) };
+        alert.Tick += (_, _) =>
+        {
+            alert.Stop();
+            _charmAlerts.Remove(mob);
+            Sounds.CharmEndingAlert(_settings.Sounds);
+        };
+        _charmAlerts[mob] = alert;
+        alert.Start();
         _settings.Save();
-        if (_timersWindow == null) OpenTimers();
-        else _timersWindow.RefreshTimers();
+        _timersWindow?.RefreshTimers();
     }
 
     private void OpenTimers()
@@ -398,7 +414,10 @@ public partial class MainWindow : Window
         var logs = _characters.Count(c => c.Log != null);
         var spellNote = _spellDb.IsEmpty ? "  ·  no spell reference data installed" : $"  ·  spell lists for {_spellDb.Classes.Count} classes";
         var hidden = _allCharacters.Count - _characters.Count;
-        StatusText.Text = $"{_characters.Count} characters{(hidden > 0 ? $" ({hidden} hidden)" : "")}  ·  {inv} inventories  ·  {books} spellbooks  ·  {logs} logs{spellNote}{(_store?.SharedStatus is { } shared ? $"  ·  {shared}" : "")}  ·  updated {DateTime.Now:HH:mm:ss}";
+        // Platinum in the bank from $P, all shown characters together.
+        var banked = _characters.Where(c => c.BankPlat != null).ToList();
+        var plat = banked.Count == 0 ? "" : $"  ·  {banked.Sum(c => c.BankPlat!.Value):N0} pp banked ({banked.Count} with $P)";
+        StatusText.Text = $"{_characters.Count} characters{(hidden > 0 ? $" ({hidden} hidden)" : "")}{plat}  ·  {inv} inventories  ·  {books} spellbooks  ·  {logs} logs{spellNote}{(_store?.SharedStatus is { } shared ? $"  ·  {shared}" : "")}  ·  updated {DateTime.Now:HH:mm:ss}";
     }
 
     // ---------------------------------------------------------------- find item

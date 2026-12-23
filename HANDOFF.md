@@ -80,6 +80,8 @@ Format notes learned from real data:
   once the level differs. Shown as "60 (78%)" in the Characters Lvl column, details in its tooltip.
   `$P10000` (0.1.39): same "You ..." chat rule; `BankPlat`/`BankPlatSeen`, Characters "Bank pp" column. Both
   `XpPercent` and `BankPlat` are in `DataStore.Signature` so the tab refreshes as soon as they're typed.
+- `$P` total: MainWindow's status bar sums `BankPlat` over the shown (not hidden) characters; the phone app does the
+  same in its status line.
 - `$friend Name note`: same "You ..." chat rule, must be the whole message, checked **before** `$xp`/`$P` (a
   note may contain them). `LogScanner.TryParseFriendNote` → `Services/FriendNotes.cs`, stored in
   `friendnotes.json`, not the log state, so notes survive deleted logs. Newest wins per name; a removed note stays
@@ -131,7 +133,10 @@ Format notes learned from real data:
 - Gem alert: `Sounds.VeliousGems` (owner's list) matched on the whole looted item name (`LogScanner.LootedItem`),
   so "Crushed Nephrite" ≠ "Nephrite"; fires for your loot and groupmates' ("--Somebody has looted a …--").
 - Bard charm: `LogScanner.Notice` passes the log's class; `MainWindow.StartBardCharm` adds a `ManualTimer`
-  (Kind "charm", 18 s, `AlertSeconds` 4, `KeepSeconds` 10) and opens Timers, which owns the alert tick. The log
+  (Kind "charm", 18 s, `AlertSeconds` = `SoundSettings.CharmWarnSeconds` (default 4, Settings → Sounds), `KeepSeconds`
+  10). It must **never open the Timers window**: a window appearing takes a full-screen game out of full screen. The
+  warning is a `DispatcherTimer` in MainWindow (`_charmAlerts`, by mob; restarted on a new charm), not the Timers
+  window's 🔔, so it plays whether that window is open or not. The log
   doesn't say who cast a charm (other players' charms show the same line), so non-Bards just get the alert.
 - `Services/Sounds.cs` — `Sounds.Alerts` is the one table of log alerts (label, description, default); Settings
   builds its rows from it. Beep patterns per `Sound` (same names as `LogNotice`), off the UI thread, 2 s throttle

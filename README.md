@@ -130,8 +130,9 @@ anyone in the room hears it). The voice works offline and needs nothing installe
 The 🔔 on a spawn timer has its own Off / Beep / Voice setting too.
 
 **Bards:** a charm song lasts 18 seconds, so on a Bard "… 's eyes glaze over." starts an 18-second **charm: mob**
-timer in the Timers window (opening it if needed) instead of the plain alert, with a short blip (or "Charm
-ending") 4 seconds before it ends. Charming the same mob again restarts it. The class comes from the log
+timer in the Timers window (if it's open; it never opens by itself, so the game stays full screen) instead of the
+plain alert, with a short blip (or "Charm ending") before it ends: 4 seconds by default, set it under Settings →
+Sounds → **Bard charm: warn**. Charming the same mob again restarts it. The class comes from the log
 (`/who` yourself) or the class you set on the Characters tab.
 
 ## Download
@@ -171,7 +172,9 @@ type a new one.
 
 **Bank platinum:** the game doesn't log it either, so type `$P10000` (or `$p 10,000`) the same way to record that
 the character has 10,000 platinum in the bank. The Characters tab shows it in **Bank pp**; hover for when you
-typed it. Type it again whenever it changes.
+typed it. Type it again whenever it changes. The status bar adds it up across your characters
+(`23,456 pp banked`), and the phone app shows the same total. Coins you carry aren't counted: the game's inventory
+file doesn't list them.
 
 **Friend notes:** type `$friend Somebody great healer, helped with my epic` to remember why someone is a friend.
 The Friends tab shows it in the **Note** column (hover for all of it and when you typed it). Notes are shared by all

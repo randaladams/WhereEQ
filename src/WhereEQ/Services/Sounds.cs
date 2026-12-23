@@ -50,7 +50,7 @@ public static class Sounds
         new(LogNotice.Fizzle, "Fizzle / missed note", "\"Your spell fizzles!\" / \"You miss a note, bringing your song to a close!\""),
         new(LogNotice.Mana, "Out of mana", "\"Insufficient Mana to cast this spell!\""),
         new(LogNotice.Forage, "Foraged", "\"You have scrounged up some food / water / ...\""),
-        new(LogNotice.Charm, "Charm landed", "\"... 's eyes glaze over.\" On a Bard this starts an 18-second charm timer instead"),
+        new(LogNotice.Charm, "Charm landed", "\"... 's eyes glaze over.\" On a Bard this starts an 18-second charm timer instead (warning time: below)"),
         new(LogNotice.Gem, "Velious Armor Gems", "Looting Flawless Diamond, Nephrite, Crushed Coral, Jaundice Gem, ... (the Velious armor quest gems)"),
         new(LogNotice.Valuable, "Valuable loot", "You loot something whose pigparse.org price is at least the amount set below"),
         new(LogNotice.Food, "Food / drink low", "\"You are low on food / out of drink ...\" (at most once a minute)"),
@@ -101,7 +101,7 @@ public static class Sounds
         }
     }
 
-    /// <summary>A Bard's charm timer is about to run out (4 seconds left).</summary>
+    /// <summary>A Bard's charm timer is about to run out (SoundSettings.CharmWarnSeconds left).</summary>
     public static void CharmEndingAlert(SoundSettings s)
     {
         switch (s.TimerMode)

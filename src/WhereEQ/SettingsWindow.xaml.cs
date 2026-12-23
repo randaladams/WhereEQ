@@ -36,6 +36,8 @@ public partial class SettingsWindow : Window
         VoiceVolumeSlider.Value = settings.Sounds.VoiceVolume;
         ReadTellsCheck.IsChecked = settings.Sounds.ReadTells;
         LootMinBox.Text = settings.Sounds.LootMinPp.ToString();
+        CharmWarnBox.ItemsSource = Enumerable.Range(1, 15).ToList();
+        CharmWarnBox.SelectedItem = Math.Clamp(settings.Sounds.CharmWarnSeconds, 1, 15);
         LootTrackCheck.IsChecked = settings.LootTracking;
         LootPricesCheck.IsChecked = settings.LootPrices;
         PriceUrlBox.Text = settings.PriceUrl ?? PriceLookup.DefaultUrl;
@@ -215,6 +217,7 @@ public partial class SettingsWindow : Window
             VoiceVolume = (int)Math.Round(VoiceVolumeSlider.Value),
             ReadTells = ReadTellsCheck.IsChecked == true,
             LootMinPp = int.TryParse(LootMinBox.Text.Replace(",", "").Replace("pp", "").Trim(), out var min) && min > 0 ? min : 500,
+            CharmWarnSeconds = CharmWarnBox.SelectedItem is int w ? w : 4,
         };
         foreach (var box in _modeBoxes)
         {
