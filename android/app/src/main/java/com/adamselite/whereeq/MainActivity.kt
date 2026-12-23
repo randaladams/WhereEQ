@@ -76,7 +76,8 @@ class MainActivity : Activity() {
         val ok = snap.sources.filter { it.pc != null }
         status.text = when {
             snap.sources.isEmpty() -> "No sync file picked yet."
-            else -> "${snap.characters.size} characters · " + ok.joinToString(", ") { val p = it.pc!!; "${p.pc} wrote ${Times.ago(p.written)}" }
+            else -> "${snap.characters.size} characters · " + bankTotal(snap.characters) +
+                ok.joinToString(", ") { val p = it.pc!!; "${p.pc} wrote ${Times.ago(p.written)}" }
                 .ifEmpty { "couldn't read the sync file" }
         }
         if (snap.sources.any { it.stale }) list.addView(staleWarning())
@@ -160,6 +161,12 @@ class MainActivity : Activity() {
             list.addView(card)
         }
         if (found == 0) list.addView(ui.label("No item matching \"$query\". Inventories are from each character's last /outputfile inventory.", 14f, ui.dim))
+    }
+
+    /** "23,456 pp banked · ": platinum from $P, all characters together (as WhereEQ's status bar). */
+    private fun bankTotal(chars: List<CharacterStatus>): String {
+        val banked = chars.mapNotNull { it.log?.bankPlat }
+        return if (banked.isEmpty()) "" else "${banked.sum().withCommas()} pp banked · "
     }
 
     /** Google Drive handed over its old saved copy even after being asked for a fresh one. */

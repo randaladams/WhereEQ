@@ -2,7 +2,7 @@
 
 A phone viewer for WhereEQ's shared-folder sync file (`WhereEQ-<PC>-<id>.json`, written by the Windows app into a
 Google Drive folder). It shows each character's level and %, class, zone and when last seen, bind point, guild,
-bank platinum, free bag/bank slots, inventory (with a search across all characters), spellbook and friends with notes.
+bank platinum (and the total across characters at the top), free bag/bank slots, inventory (with a search across all characters), spellbook and friends with notes.
 
 **It only reads the file.** It asks Android for read access alone and never writes anything to Google Drive.
 
