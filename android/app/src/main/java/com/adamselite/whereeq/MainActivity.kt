@@ -84,7 +84,7 @@ class MainActivity : Activity() {
             list.addView(ui.gap(16))
             list.addView(ui.label(
                 "Pick the file WhereEQ shares through Google Drive: in the picker, open Google Drive, then the WhereEQ " +
-                    "folder, and choose WhereEQ-<PC name>-….json. Pick one per PC if you play on more than one.\n\n" +
+                    "folder, and choose WhereEQ.json (it has every PC's characters merged).\n\n" +
                     "The app only reads the file. It never changes it.", 15f, ui.dim))
             list.addView(ui.gap(12))
             list.addView(ui.button("Pick sync file") { pickFiles() })

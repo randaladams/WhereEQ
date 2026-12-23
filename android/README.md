@@ -9,8 +9,9 @@ bank platinum, free bag/bank slots, inventory (with a search across all characte
 ## Use
 
 1. Install the APK (from the `android-latest` release, or a workflow run's Artifacts).
-2. Tap **Pick sync file** → in the picker open **Google Drive** → `WhereEQ` → `WhereEQ-<PC>-….json`.
-   Pick one file per PC if WhereEQ runs on more than one; the app merges them like WhereEQ does (newest fact wins).
+2. Tap **Pick sync file** → in the picker open **Google Drive** → `WhereEQ` → `WhereEQ.json`. That one file has
+   every PC's characters merged (newest fact wins). Picking the per-PC `WhereEQ-<PC>-….json` files also works; the app
+   merges them the same way.
 3. The app re-reads the files every time it opens, and on **Refresh**. How fresh the data is depends on Google
    Drive having synced the newest copy to the phone; each file shows when WhereEQ wrote it.
 
