@@ -35,22 +35,24 @@ public sealed class SharedPc
 }
 
 /// <summary>
-/// Shares characters and friend notes between PCs through an ordinary folder that Google Drive, OneDrive, Dropbox etc.
-/// keeps in sync. Each PC writes only its own file (WhereEQ-PCNAME-id.json) and reads the others', so two PCs never
-/// write the same file; DataStore merges, newest wins. A PC only ever writes what its own files say, never what it
-/// read here. Polls instead of watching: cloud drives don't raise reliable file events. All file access is off the UI
-/// thread, because a cloud file may have to be downloaded first.
-/// Each PC also writes <see cref="CombinedName"/>: everything from all PCs merged, for the phone app, which then needs
-/// only that one file. PCs never read it (so it can't feed back), and it's only rewritten when its content changes.
+/// The master copy of characters and friend notes: WhereEQ.json in a folder that Google Drive, OneDrive, Dropbox etc.
+/// keeps in sync (no cloud API). The owner plays on one PC at a time (work, home); the phone app only reads the file.
+/// Read first thing at startup (DataStore waits for it), merged into what this PC knows, and written back every few
+/// minutes and last thing on exit. Every write re-reads the file first and merges, newest fact wins, so a copy that
+/// Drive hadn't finished downloading yet can't make the other PC's changes disappear. Also reads the per-PC files older
+/// builds wrote (WhereEQ-PC-id.json) and Drive's "conflicted copies" (WhereEQ (1).json); it never writes those.
+/// Polls instead of watching: cloud drives don't raise reliable file events. All file access is off the UI thread,
+/// because a cloud file may have to be downloaded first.
 /// </summary>
 public sealed class SharedFolder : IDisposable
 {
+    public const string MasterName = "WhereEQ.json";
     private static readonly TimeSpan Poll = TimeSpan.FromSeconds(15);
     /// <summary>Least time between writes: something changed / only "last seen" moved on.</summary>
     private static readonly TimeSpan WriteGap = TimeSpan.FromMinutes(2), QuietGap = TimeSpan.FromMinutes(10);
     private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
-    private readonly string _folder, _pc, _id;
+    private readonly string _folder, _pc;
     private readonly Func<List<SharedCharacter>> _local;
     private readonly Action _changed;
     private readonly object _io = new();
@@ -59,33 +61,37 @@ public sealed class SharedFolder : IDisposable
     private string? _lastKey;
     private DateTime? _lastLine;
     private DateTime _lastWrite = DateTime.MinValue;
-    private string? _lastCombined;
-    private bool _othersChanged = true;
-    /// <summary>All PCs merged, for the phone. Doesn't match "WhereEQ-*.json", so PCs don't read it as another PC.</summary>
-    public const string CombinedName = "WhereEQ.json";
-    private volatile bool _disposed;
-    private volatile bool _available = true;
+    private bool _sourcesChanged;
+    private volatile bool _disposed, _available = true, _readOnce;
 
-    /// <summary>What the other PCs last shared. Replaced as a whole, never changed in place.</summary>
+    /// <summary>Everything read from the folder: the master first, then old per-PC files and conflicted copies.
+    /// Replaced as a whole, never changed in place.</summary>
     public IReadOnlyList<SharedPc> Others { get; private set; } = Array.Empty<SharedPc>();
 
+    private string MasterPath => Path.Combine(_folder, MasterName);
+
     /// <param name="local">This PC's own characters (called off the UI thread).</param>
-    /// <param name="changed">Another PC's file brought something new.</param>
-    public SharedFolder(string folder, string pc, string id, Func<List<SharedCharacter>> local, Action changed)
+    /// <param name="changed">The folder brought something new.</param>
+    public SharedFolder(string folder, string pc, Func<List<SharedCharacter>> local, Action changed)
     {
-        (_folder, _pc, _id, _local, _changed) = (folder, pc, id, local, changed);
+        (_folder, _pc, _local, _changed) = (folder, pc, local, changed);
         _timer = new Timer(_ => Tick(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
-    public void Start() => _timer.Change(0, Timeout.Infinite);
+    /// <summary>First thing: read the master, waiting at most <paramref name="limit"/> (Drive may be downloading it).
+    /// After that, polls and writes in the background.</summary>
+    public void Start(TimeSpan limit)
+    {
+        try { Task.Run(() => Sync(readOnly: true)).Wait(limit); } catch { /* the timer tries again */ }
+        _timer.Change(0, Timeout.Infinite);
+    }
 
-    private string OwnPath => Path.Combine(_folder, $"WhereEQ-{_pc}-{_id}.json");
-
-    /// <summary>For the status bar: "shared with WORK-PC (2h ago)".</summary>
-    public string Status => !_available ? "shared folder not available" :
-        Others.Count == 0 ? "shared folder: no other PC yet" :
-        "shared with " + string.Join(", ", Others.GroupBy(o => (o.Pc, o.Id))
-            .Select(g => $"{g.Key.Pc} ({Character.Ago(g.Max(o => o.Written))})"));
+    /// <summary>For the status bar: "Drive copy from HOME-PC, 2h ago".</summary>
+    public string Status =>
+        !_readOnce ? "waiting for the shared folder" :
+        !_available ? "shared folder not available" :
+        Others.FirstOrDefault(o => o.Id == "master") is { } m ? $"Drive copy from {m.Pc}, {Character.Ago(m.Written)}" :
+        "Drive copy: none yet (written within a minute)";
 
     private void Tick()
     {
@@ -97,8 +103,8 @@ public sealed class SharedFolder : IDisposable
         }
     }
 
-    /// <summary>One round: read the other PCs' files, then write ours if it's due (or <paramref name="writeNow"/>).</summary>
-    public void Sync(bool writeNow = false)
+    /// <summary>One round: read the folder, then write the master if it's due (or <paramref name="writeNow"/>).</summary>
+    public void Sync(bool writeNow = false, bool readOnly = false)
     {
         var news = false;
         lock (_io)
@@ -109,34 +115,37 @@ public sealed class SharedFolder : IDisposable
                 _available = Directory.Exists(_folder);
                 if (_available)
                 {
-                    news = ReadOthers();
-                    _othersChanged |= news;
-                    var (chars, notes, wrote) = WriteOwn(writeNow);
-                    if (wrote || _othersChanged) { WriteCombined(chars, notes); _othersChanged = false; }
+                    news = Read();
+                    if (!readOnly) WriteMaster(writeNow);
                 }
             }
             catch { _available = false; /* offline, locked, ...: next round tries again */ }
-            news |= was != _available;
+            news |= was != _available || !_readOnce;
+            _readOnce = true; // tried: from now on the status says what we found
         }
         if (news && !_disposed) _changed();
     }
 
-    private bool ReadOthers()
+    /// <summary>Reads every WhereEQ*.json that changed since last time. True if any did.</summary>
+    private bool Read()
     {
         var changed = false;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var f in new DirectoryInfo(_folder).EnumerateFiles("WhereEQ-*.json"))
+        foreach (var f in new DirectoryInfo(_folder).EnumerateFiles("WhereEQ*.json"))
         {
-            if (f.FullName.Equals(OwnPath, StringComparison.OrdinalIgnoreCase)) continue;
             seen.Add(f.FullName);
             if (_read.TryGetValue(f.FullName, out var old) && old.Size == f.Length && old.Time == f.LastWriteTimeUtc) continue;
             try
             {
                 using var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 if (JsonSerializer.Deserialize<SharedPc>(fs, Json) is not { } data) continue;
+                var isMaster = f.FullName.Equals(MasterPath, StringComparison.OrdinalIgnoreCase);
+                // Only the master counts as "the master"; a conflicted copy or old per-PC file is just more facts.
+                data.Id = isMaster ? "master" : data.Id == "master" || data.Id == "combined" ? "copy" : data.Id;
                 foreach (var n in data.Notes) FriendNotes.Merge(n);
                 _read[f.FullName] = (f.Length, f.LastWriteTimeUtc, data);
                 changed = true;
+                if (!isMaster) _sourcesChanged = true; // fold it into the master at the next write
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -144,72 +153,53 @@ public sealed class SharedFolder : IDisposable
             }
         }
         foreach (var gone in _read.Keys.Where(k => !seen.Contains(k)).ToList()) { _read.Remove(gone); changed = true; }
-        // A cloud drive's "conflicted copy" of our own file isn't another PC.
-        if (changed) Others = _read.Values.Select(r => r.Data).Where(d => d.Id != _id || d.Pc != _pc).ToList();
+        if (changed)
+            Others = _read.OrderBy(r => r.Key.Equals(MasterPath, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                          .Select(r => r.Value.Data).ToList();
         return changed;
     }
 
-    /// <summary>Writes our own file if due. Returns what's ours either way, and whether it was written.</summary>
-    private (List<SharedCharacter> Chars, List<FriendNote> Notes, bool Wrote) WriteOwn(bool now)
+    private void WriteMaster(bool now)
     {
-        var chars = _local();
-        var notes = FriendNotes.Export();
-        if (chars.Count == 0)
-        {
-            // Our game folders aren't readable right now (or not set): don't wipe what we shared before.
-            if (File.Exists(OwnPath))
-            {
-                try { chars = JsonSerializer.Deserialize<SharedPc>(File.ReadAllText(OwnPath), Json)?.Characters ?? new(); }
-                catch (JsonException) { /* our own file is damaged: replace it */ }
-            }
-            if (chars.Count == 0 && notes.Count == 0) return (chars, notes, false);
-        }
+        var mine = _local();
 
         // While playing, "last line" moves every second; that alone isn't worth uploading often.
-        var lastLine = chars.Select(c => c.Log?.LastLine).Max();
-        var times = chars.Select(c => c.Log?.LastLine).ToList();
-        foreach (var c in chars) if (c.Log != null) c.Log.LastLine = null;
-        var key = JsonSerializer.Serialize(new { notes, chars }, Json);
-        for (var i = 0; i < chars.Count; i++) if (chars[i].Log is { } l) l.LastLine = times[i];
+        var lastLine = mine.Select(c => c.Log?.LastLine).Max();
+        var times = mine.Select(c => c.Log?.LastLine).ToList();
+        foreach (var c in mine) if (c.Log != null) c.Log.LastLine = null;
+        var key = JsonSerializer.Serialize(new { notes = FriendNotes.Export(), mine }, Json);
+        for (var i = 0; i < mine.Count; i++) if (mine[i].Log is { } l) l.LastLine = times[i];
 
-        if (key == _lastKey && lastLine == _lastLine) return (chars, notes, false);
-        var gap = key != _lastKey ? WriteGap : QuietGap;
-        if (!now && DateTime.UtcNow - _lastWrite < gap) return (chars, notes, false);
+        var dirty = key != _lastKey || _sourcesChanged;
+        if (!dirty && lastLine == _lastLine) return;
+        if (!now && DateTime.UtcNow - _lastWrite < (dirty ? WriteGap : QuietGap)) return;
 
-        var json = JsonSerializer.Serialize(new SharedPc { Pc = _pc, Id = _id, Written = DateTime.Now, Notes = notes, Characters = chars }, Json);
-        // Written in place: swapping in a temp file would look like delete + new file to the cloud drive. A reader that
-        // catches it half-written ignores it and tries again.
-        File.WriteAllText(OwnPath, json);
-        (_lastKey, _lastLine, _lastWrite) = (key, lastLine, DateTime.UtcNow);
-        return (chars, notes, true);
-    }
-
-    /// <summary>Writes <see cref="CombinedName"/>: our characters merged with every other PC's, newest fact wins.</summary>
-    private void WriteCombined(List<SharedCharacter> mine, List<FriendNote> notes)
-    {
+        // Merge into what's in the folder right now, not what we read at startup.
+        Read();
         var all = new Dictionary<string, SharedCharacter>(StringComparer.OrdinalIgnoreCase);
-        foreach (var c in mine.Concat(Others.SelectMany(o => o.Characters)))
+        foreach (var c in Others.SelectMany(o => o.Characters).Concat(mine))
         {
             if (string.IsNullOrEmpty(c.Name)) continue;
             all[c.Name] = all.TryGetValue(c.Name, out var had) ? Combine(had, c) : c;
         }
+        var notes = FriendNotes.Export(); // already holds every note read from the folder
         if (all.Count == 0 && notes.Count == 0) return;
-        var pcs = new[] { _pc }.Concat(Others.Select(o => o.Pc)).Where(p => p.Length > 0)
-                               .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
         var data = new SharedPc
         {
-            Pc = string.Join(" + ", pcs), Id = "combined",
-            Notes = notes, Characters = all.Values.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            Pc = _pc, Id = "master", Written = DateTime.Now, Notes = notes,
+            Characters = all.Values.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList(),
         };
-        // Only when something in it changed: two PCs left running then don't keep overwriting each other's copy.
-        var key = JsonSerializer.Serialize(data, Json);
-        if (key == _lastCombined) return;
-        data.Written = DateTime.Now;
-        // In place, like our own file: the phone keeps its permission to the same Drive file.
-        File.WriteAllText(Path.Combine(_folder, CombinedName), JsonSerializer.Serialize(data, Json));
-        _lastCombined = key;
+        // Written in place: swapping in a temp file would look like delete + new file to the cloud drive, and the phone
+        // would lose its permission to it. A reader that catches it half-written ignores it and tries again.
+        File.WriteAllText(MasterPath, JsonSerializer.Serialize(data, Json));
+        var f = new FileInfo(MasterPath);
+        _read[f.FullName] = (f.Length, f.LastWriteTimeUtc, data);
+        Others = new[] { data }.Concat(Others.Where(o => o.Id != "master")).ToList();
+        (_lastKey, _lastLine, _lastWrite, _sourcesChanged) = (key, lastLine, DateTime.UtcNow, false);
     }
 
+    /// <summary>One character from two copies: each part from whichever saw it last.</summary>
     private static SharedCharacter Combine(SharedCharacter a, SharedCharacter b)
     {
         static bool Newer(DateTime? theirs, DateTime? ours) => theirs != null && (ours == null || theirs > ours);
@@ -229,7 +219,7 @@ public sealed class SharedFolder : IDisposable
         return m;
     }
 
-    /// <summary>Last write on the way out, so the other PC gets the end of this session.</summary>
+    /// <summary>Last thing on the way out: make sure the master has this session.</summary>
     public void Dispose()
     {
         if (_disposed) return;

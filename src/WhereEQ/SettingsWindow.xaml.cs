@@ -113,8 +113,9 @@ public partial class SettingsWindow : Window
         SharedInfo.Text =
             string.IsNullOrWhiteSpace(SharedBox.Text) ? "Off. To share with another PC, pick the same Google Drive / OneDrive / Dropbox folder on both." :
             !Directory.Exists(SharedBox.Text) ? "Folder not found. Is Google Drive (or OneDrive, Dropbox) running?" :
-            Find(SharedBox.Text, "WhereEQ-*.json", false).Count is var n and > 0
-                ? $"{n} PC file{(n == 1 ? "" : "s")} here (each PC writes its own)." : "Nothing here yet; this PC's file is added after you save.";
+            File.Exists(Path.Combine(SharedBox.Text, SharedFolder.MasterName))
+                ? $"{SharedFolder.MasterName} found: WhereEQ starts from it and keeps it up to date."
+                : $"No {SharedFolder.MasterName} yet; WhereEQ creates it after you save.";
 
         // Offer the servers found in the log folder.
         var current = ServerBox.Text;

@@ -190,16 +190,20 @@ keeps in sync:
    e.g. `WhereEQ`.
 2. On each PC: Settings → Folders → **Shared folder** → pick that folder. The game folders stay each PC's own.
 
-The status bar then says `shared with HOME-PC (2h ago)`. Each PC writes one small file there and reads the other's; for
-everything, whichever PC saw it last wins. Each PC also keeps `WhereEQ.json` there, with both PCs merged: that's the
-one file to pick in the phone app.
+`WhereEQ.json` in that folder is the master copy. WhereEQ reads it first thing when it starts, keeps it up to date while
+you play, and writes it one last time when it closes. The status bar says `Drive copy from HOME-PC, 2h ago`. It's also
+the one file to pick in the phone app, which only reads it.
+
+Before each write WhereEQ reads the file again and merges, whichever PC saw something last wins. So if Drive hadn't
+finished downloading the newest copy yet, nothing is lost: the facts come back the next time the other PC runs.
+Per-PC files (`WhereEQ-PCNAME-….json`) from earlier test builds are folded into it; you can delete them afterwards.
 
 - **Shared:** level, class, `$xp`, zone, bind point, guild, bank platinum, inventory, spellbook, friends and when they were
   last seen, and friend notes.
 - **Not shared:** chat logs, anything of the moment (map position and trail, spawn timers, buffs, loot list), hidden
   characters, and settings.
 - Changes are written every couple of minutes while you play and once more when WhereEQ closes. Give the cloud app a
-  moment to upload before you turn the PC off.
+  minute to upload before you turn the PC off.
 - A character whose files you delete on one PC still shows there while the other PC has it; hide it instead.
 
 ## Building

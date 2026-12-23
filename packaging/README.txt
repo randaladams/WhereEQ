@@ -25,6 +25,7 @@ In game
 
 Two PCs
   Settings > Folders > Shared folder: pick the same Google Drive / OneDrive / Dropbox folder on both PCs to share
-  characters and friend notes. Chat logs are never copied there.
+  characters and friend notes. WhereEQ.json there is the master copy (also what the phone app reads).
+  Chat logs are never copied there.
 
 Your settings are stored in %LocalAppData%\WhereEQ (settings.json, logstate.json, friendnotes.json).

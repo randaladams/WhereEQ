@@ -106,8 +106,9 @@ public sealed class DataStore : IDisposable
 
         if (!string.IsNullOrWhiteSpace(Settings.SharedFolder))
         {
-            _shared = new SharedFolder(Settings.SharedFolder, Environment.MachineName, Settings.PcId, LocalForSharing, () => Changed?.Invoke());
-            _shared.Start(); // in the background: a cloud drive can be slow or offline
+            _shared = new SharedFolder(Settings.SharedFolder, Environment.MachineName, LocalForSharing, () => Changed?.Invoke());
+            // First thing: what the Drive copy knows. Not forever: Drive can be slow or offline.
+            _shared.Start(TimeSpan.FromSeconds(10));
         }
 
         Changed?.Invoke();
@@ -288,7 +289,7 @@ public sealed class DataStore : IDisposable
             }).ToList();
     }
 
-    /// <summary>Adds what other PCs shared: newer files and facts win, and characters only they have are added.</summary>
+    /// <summary>Adds the Drive copy: newer files and facts win, and characters only it has are added.</summary>
     private void AddShared(Dictionary<string, Character> chars)
     {
         if (_shared == null) return;
