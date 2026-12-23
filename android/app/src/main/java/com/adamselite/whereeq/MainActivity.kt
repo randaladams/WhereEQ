@@ -79,6 +79,7 @@ class MainActivity : Activity() {
             else -> "${snap.characters.size} characters · " + ok.joinToString(", ") { val p = it.pc!!; "${p.pc} wrote ${Times.ago(p.written)}" }
                 .ifEmpty { "couldn't read the sync file" }
         }
+        if (snap.sources.any { it.stale }) list.addView(staleWarning())
 
         if (snap.sources.isEmpty()) {
             list.addView(ui.gap(16))
@@ -102,6 +103,9 @@ class MainActivity : Activity() {
                 if (pc != null) ui.label("From ${pc.pc}, written ${Times.ago(pc.written)} (${Times.stamp(pc.written)}) · ${pc.characters.size} characters", 13f, ui.dim)
                 else ui.label(s.error ?: "Couldn't read it.", 13f, ui.color(R.color.warn))
             )
+            if (s.stale) card.addView(ui.label(
+                "Old copy: Google Drive says the file changed ${Times.ago(s.driveChanged?.let(::localTime))} " +
+                    "(${Times.stamp(s.driveChanged?.let(::localTime))}).", 13f, ui.color(R.color.warn)))
             card.setOnLongClickListener { confirmRemove(s.uri, s.name); true }
             list.addView(card)
         }
@@ -157,6 +161,19 @@ class MainActivity : Activity() {
         }
         if (found == 0) list.addView(ui.label("No item matching \"$query\". Inventories are from each character's last /outputfile inventory.", 14f, ui.dim))
     }
+
+    /** Google Drive handed over its old saved copy even after being asked for a fresh one. */
+    private fun staleWarning(): View {
+        val card = ui.card()
+        card.addView(ui.label("Google Drive gave this app an old copy", 15f, ui.color(R.color.warn), bold = true))
+        card.addView(ui.label(
+            "Open the Google Drive app, go to the WhereEQ folder and pull down to refresh. If WhereEQ.json is marked " +
+                "Available offline, turn that off. Then come back and tap Refresh.", 14f))
+        return card
+    }
+
+    private fun localTime(ms: Long): java.time.LocalDateTime =
+        java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms), java.time.ZoneId.systemDefault())
 
     private fun confirmRemove(uri: Uri, name: String) {
         AlertDialog.Builder(this)

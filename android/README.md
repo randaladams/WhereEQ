@@ -12,8 +12,10 @@ bank platinum, free bag/bank slots, inventory (with a search across all characte
 2. Tap **Pick sync file** → in the picker open **Google Drive** → `WhereEQ` → `WhereEQ.json`. That one file has
    every PC's characters merged (newest fact wins). Picking the per-PC `WhereEQ-<PC>-….json` files also works; the app
    merges them the same way.
-3. The app re-reads the files every time it opens, and on **Refresh**. How fresh the data is depends on Google
-   Drive having synced the newest copy to the phone; each file shows when WhereEQ wrote it.
+3. The app re-reads the files every time it opens, and on **Refresh**. Each read first asks the Google Drive app to
+   check for a newer copy, because Drive may otherwise hand over the copy it saved on the phone earlier. If what it gets
+   is still older than Drive's own "last changed" time, it tries once more and then shows a warning: open the Drive app,
+   pull down in the WhereEQ folder, turn off **Available offline** for the file if it's on, then tap **Refresh**.
 
 If WhereEQ starts a new file (new PC id), add it with **Add another sync file**; long-press a file to remove it.
 
